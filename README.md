@@ -6,9 +6,9 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/imagine-art/seedance-2.5-api?style=flat&label=stars)](https://github.com/imagine-art/seedance-2.5-api) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE) [![Powered by ImagineArt](https://img.shields.io/badge/Powered_by-ImagineArt-111111)](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=badge)
 
-<p align="center"><img src="./assets/hero.gif" width="800" alt="Seedance 2.5 API example clip: Visual rule: cinematic, anamorphic, warm amber and neon light, 35mm film grain"></p>
+<p align="center"><img src="./assets/hero.gif" width="800" alt="Seedance 2.5 API example clip: the same man talking to camera through seven scene changes"></p>
 
-<p align="center"><a href="./assets/clips/hero.mp4">▶ Watch with sound</a> · <a href="https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=hero">Try Seedance 2.5 on ImagineArt</a></p>
+<p align="center"><a href="./assets/clips/talking.mp4">▶ Watch with sound</a> · <a href="https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=hero">Try Seedance 2.5 on ImagineArt</a></p>
 
 If this page saved you time, a ⭐ helps other developers find it.
 
@@ -53,81 +53,84 @@ A paper boat sails down a rain-flooded city street at night, neon reflections ri
 
 Real Seedance 2.5 clips with the exact prompts that made them. Click a frame to watch with sound, copy the prompt, or run it on ImagineArt.
 
-### Cinematic · 9 s
+### Talking, 7 scene changes · 7 × 4 s
 
-<a href="./assets/clips/hero.mp4"><img src="./assets/frames/hero.jpg" width="640" alt="Seedance 2.5 hero example start frame"></a>
+<a href="./assets/clips/talking.mp4"><img src="./assets/frames/talking.jpg" width="640" alt="Seedance 2.5 talking example start frame"></a>
 
-Video prompt (`seedance-2.5`, 9 s, 720p):
+Seven clips of the same man, one line per scene, cut to about 2 s each. Every clip used this video prompt with its line swapped in (`seedance-2.5`, 4 s, 720p):
 
 ```text
-Visual rule: cinematic, anamorphic, warm amber and neon light, 35mm film grain. Shot 1 (0-3s): a young woman in a yellow raincoat runs across a rain-soaked city crosswalk at night, umbrellas parting around her. Shot 2 (3-6s): close-up as she stops and looks up, neon reflections and rain in her eyes. Shot 3 (6-9s): top-down wide shot as hundreds of umbrellas fill the crossing. Sound rule: heavy rain, distant traffic, one soft piano note at the cut to the wide shot.
+He looks into the lens and says: "Okay. So this is me." Warm, low male voice, light American accent, relaxed and a little amused, like talking to a friend. Natural lip-sync, real breathing, tiny head movements, eyes stay on the lens, one small smile at the end. Locked-off camera. Sound: his voice and quiet room tone only, no music, no subtitles, no text.
 ```
 
-<details><summary>Start frame prompt (imagineart-2.0, 16:9)</summary>
+Lines in order: "Okay. So this is me." · "Now it's evening." · "Now you're looking down at me." · "Now I'm somewhere else entirely." · "Now I'm on a roof." · "Now it's raining. Great." · "And yeah... I got a hat."
+
+<details><summary>Start frame prompt (seedream-v5.5, 16:9)</summary>
 
 ```text
-Cinematic anamorphic shot, warm amber and neon light, 35mm film grain: a young woman in a yellow raincoat running across a rain-soaked city crosswalk at night, umbrellas parting around her
-```
-</details>
-
-[Run this prompt on ImagineArt →](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=example-hero)
-
-### Physics · 5 s
-
-<a href="./assets/clips/physics.mp4"><img src="./assets/frames/physics.jpg" width="640" alt="Seedance 2.5 physics example start frame"></a>
-
-Video prompt (`seedance-2.5`, 5 s, 720p):
-
-```text
-A glass of red wine tips over on a white marble table because a cat's tail brushes it; the wine races across the surface and pours off the edge in a slow ribbon. Locked macro camera. Sound: the glass knocking over, liquid splashing on the floor.
-```
-
-<details><summary>Start frame prompt (imagineart-2.0, 16:9)</summary>
-
-```text
-Locked macro shot of a full glass of red wine on a white marble table, a cat's tail just entering the frame and about to brush the glass, soft light, photo
+Real 35mm film still, eye-level medium-wide shot, 40mm lens. A man in his late 20s with dark curly hair, a short neat beard and tortoiseshell glasses, wearing an olive cable-knit sweater and dark trousers, sits forward on a worn tan leather sofa, elbows on knees, hands loosely clasped, looking slightly off camera with a calm expression. Warm 1970s-style living room: a big window behind him onto green trees, potted plants, a wooden record shelf full of records, a woven rug, a teak side table. Soft natural daylight from the window, gentle falloff, true shadows. Kodak Portra 400 grain, muted true-to-life colour, real skin texture with pores and slight redness, real knit texture, natural fabric creases on the leather. Correct hands with five fingers each. No text, no logos, no record cover art legible, no watermarks, no CGI sheen, no HDR.
 ```
 </details>
 
-[Run this prompt on ImagineArt →](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=example-physics)
+<details><summary>Scene edit prompts (nano-banana-pro, start frame as the reference)</summary>
 
-### UGC ad · 5 s
-
-<a href="./assets/clips/ugc.mp4"><img src="./assets/frames/ugc.jpg" width="640" alt="Seedance 2.5 ugc example start frame"></a>
-
-Video prompt (`seedance-2.5`, 5 s, 720p):
+2. Evening:
 
 ```text
-A woman holds her phone at arm's length in a sunny kitchen and says: "Okay, this blender just fixed my mornings." She drops strawberries in and hits the button. Handheld phone-camera look, natural light. Sound: blender whir, her laugh.
+Keep this photo exactly: same man, same face, glasses, beard, hair, sweater, trousers, same pose with hands clasped, same sofa, same room and same framing. Change only the lighting: it is now dusk, cool deep blue light comes through the window behind him, and a warm tungsten table lamp is switched on beside the sofa casting warm light on one side of his face and the leather. Real 35mm film grain, real skin texture. No text, no logos.
 ```
 
-<details><summary>Start frame prompt (imagineart-2.0, 16:9)</summary>
+3. Overhead:
 
 ```text
-Phone-camera selfie view of a smiling woman holding her phone at arm's length in a sunny kitchen, an unbranded blender and a bowl of strawberries on the counter beside her, natural light
+Same man as this photo, identical face proportions: same face width, same jaw, same nose, same eyes, glasses, short beard and curly hair; same olive cable-knit sweater, dark trousers; same pose sitting forward on the same tan leather sofa with elbows on knees and hands clasped. New camera position only: a high overhead shot from about two metres above and slightly in front of him, camera pointing steeply down at about 70 degrees, so we see the top of his curly head, his shoulders, his clasped hands, his knees, the seat cushions of the sofa and the patterned rug and wooden floor around it; he looks up toward the camera so his face is visible with natural foreshortening, not stretched. Natural window daylight, real 35mm film grain, real skin and knit texture. No text, no logos.
+```
+
+4. White loft:
+
+```text
+Keep the same man exactly: same face, glasses, beard, curly hair, olive cable-knit sweater, dark trousers, same pose sitting forward with hands clasped, same framing and camera height. Change only the location: he now sits on a black leather sofa in a bright white minimal loft with large industrial windows, white walls, pale concrete floor and a metal clothing rack with a few plain garments behind him. Soft bright daylight, real 35mm film grain, real skin texture. No text, no logos, no brand labels.
+```
+
+5. Rooftop:
+
+```text
+Keep the man exactly as in this photo: identical face proportions (same face width, same jaw, same nose, same eyes), same glasses, short beard, curly hair, olive cable-knit sweater, dark trousers; same pose sitting forward facing the camera, elbows on knees, hands clasped; same centred framing, same camera height and lens. Replace only the surroundings: he sits on a low wooden bench on a city rooftop at night, a low brick parapet behind him and a city skyline far beyond it, all lights soft out-of-focus bokeh; warm practical light from one side on his face; a light breeze lifts a few curls. Real 35mm film still, Kodak Vision3 500T grain, real skin texture, no HDR. No text, no signs, no logos.
+```
+
+6. Rain:
+
+```text
+Keep the man exactly as in this photo: identical face, glasses, short beard, curly hair, olive cable-knit sweater, dark trousers; same pose sitting forward facing the camera, elbows on knees, hands clasped; same centred framing and camera height. Replace only the surroundings with a quiet rainy street at night, like a still from a naturalistic indie film: he sits on a wooden bus-stop style bench under a simple dark awning, dry, rain dripping from its edge; behind him a wet cobbled street, soft out-of-focus warm window lights of apartment buildings and one cool white streetlight, reflections in puddles, light mist from the rain. Muted natural colour, no neon, no shop signs. Soft practical light on his face from a window behind camera. Real 35mm film, Kodak Vision3 500T grain, real skin texture, nothing glossy. No text, no lettering, no logos.
+```
+
+7. Hat:
+
+```text
+Keep this photo exactly: same man, same face, glasses, beard, sweater, trousers, same pose with hands clasped, same sofa, same room, same light and same framing. Change only one thing: he is now wearing a black felt wide-brim hat, sitting naturally on his curly hair, casting a soft shadow across his forehead. Real 35mm film grain, real felt texture. No text, no logos.
 ```
 </details>
 
-[Run this prompt on ImagineArt →](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=example-ugc)
+[Run this prompt on ImagineArt →](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=example-talking)
 
-### Stop-motion · 5 s
+### Train scene · 10 s
 
-<a href="./assets/clips/style.mp4"><img src="./assets/frames/style.jpg" width="640" alt="Seedance 2.5 style example start frame"></a>
+<a href="./assets/clips/train.mp4"><img src="./assets/frames/train.jpg" width="640" alt="Seedance 2.5 train scene example start frame"></a>
 
-Video prompt (`seedance-2.5`, 5 s, 720p):
+Video prompt (`seedance-2.5`, 10 s, 720p):
 
 ```text
-Stop-motion clay style. A tiny clay fox builds a snowman inside a snow globe, then looks up as the globe is shaken and snow swirls around it. Sound: soft muffled wind, a tiny squeak.
+Visual rule: real 35mm film look, soft overcast daylight in a quiet train carriage, the same young man in the cream cardigan in every shot, plain glass of iced coffee with a straw, no text anywhere. Shot 1 (0-4s) medium wide: he types on the laptop, glances out the window at the countryside sliding past, picks up the glass and takes a slow sip through the straw. Shot 2 (4-7s) close-up: still sipping, he reads the screen and his eyebrows lift slightly. Shot 3 (7-10s) medium: he lowers the glass, smiles to himself, sets it down and keeps typing. Real hands, five fingers, the straw stays in the glass. Sound: steady train rumble, keyboard clicks, ice clinking in the glass, no music, no dialogue.
 ```
 
-<details><summary>Start frame prompt (imagineart-2.0, 16:9)</summary>
+<details><summary>Start frame prompt (seedream-v5.5, 16:9)</summary>
 
 ```text
-Stop-motion clay style: inside a snow globe, a tiny orange clay fox stands next to a half-built little snowman on a snowy base, soft studio light, handmade texture
+Real 35mm film still, medium-wide shot across a table in a quiet train carriage. A young man in his mid 20s with short dark wavy hair and light stubble, wearing an oversized cream knit cardigan over a plain white t-shirt, sits in a window seat with a laptop open in front of him, typing, a plain clear glass of iced coffee with ice cubes and a plain straw beside the laptop, no label, no text on anything. Through the large window behind him grey-green countryside slides past, softly motion blurred. Soft overcast daylight from the window, gentle natural shadows. Kodak Portra 400 grain, muted true-to-life colour, real skin texture with pores, real knit texture, worn seat fabric. Correct hands with five fingers each. No logos on the laptop, no readable screen text, no signs, no watermarks, no CGI sheen, no HDR.
 ```
 </details>
 
-[Run this prompt on ImagineArt →](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=example-style)
+[Run this prompt on ImagineArt →](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=example-train)
 
 ## Quickstart (60 seconds)
 
@@ -201,7 +204,7 @@ Formula: Start image: subject + place + light. Video prompt: action + camera mov
 
 - Set a visual rule first, then number the shots with times (`Shot 1 (0-3s): …`).
 - Add a sound rule and tie sounds to cuts (`one soft piano note at the cut to the wide shot`).
-- Quote spoken lines exactly and say who says them, as in the UGC example.
+- Quote spoken lines exactly and say who says them, as in the talking example.
 - `duration` is a number here, not a string.
 
 Made a good Seedance 2.5 clip? [Share the prompt](https://github.com/imagine-art/seedance-2.5-api/issues/new?template=share-a-prompt.yml) and it may be added to the examples with credit.
