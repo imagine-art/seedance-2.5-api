@@ -4,7 +4,7 @@
 
 **TL;DR:** Seedance 2.5 is ByteDance's video model for multi-shot scenes. Through the ImagineArt API it turns one start image and a shot list into a 3 to 12 second clip at 480p, 720p or 1080p, with sound. It costs $0.195 per second at 720p ($0.975 for a 5 s clip), from $0.087 per second at 480p.
 
-[![GitHub stars](https://img.shields.io/github/stars/imagine-art/seedance-2.5-api?style=flat)](https://github.com/imagine-art/seedance-2.5-api/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE) [![Powered by ImagineArt](https://img.shields.io/badge/Powered_by-ImagineArt-111111)](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=badge)
+[![GitHub stars](https://img.shields.io/github/stars/imagine-art/seedance-2.5-api?style=flat&label=stars)](https://github.com/imagine-art/seedance-2.5-api) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE) [![Powered by ImagineArt](https://img.shields.io/badge/Powered_by-ImagineArt-111111)](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=badge)
 
 <p align="center"><img src="./assets/hero.gif" width="800" alt="Seedance 2.5 API example clip: Visual rule: cinematic, anamorphic, warm amber and neon light, 35mm film grain"></p>
 
