@@ -51,11 +51,11 @@ A paper boat sails down a rain-flooded city street at night, neon reflections ri
 
 ## Seedance 2.5 examples
 
-Real Seedance 2.5 clips with the exact prompts that made them. Click a frame to watch with sound, copy the prompt, or run it on ImagineArt.
+Real Seedance 2.5 clips with the exact prompts that made them. Click a clip to watch with sound, copy the prompt, or run it on ImagineArt.
 
 ### Talking, 7 scene changes · 7 × 4 s
 
-<a href="./assets/clips/talking.mp4"><img src="./assets/frames/talking.jpg" width="640" alt="Seedance 2.5 talking example start frame"></a>
+<a href="./assets/clips/talking.mp4"><img src="./assets/hero.gif" width="640" alt="Seedance 2.5 talking example clip, silent preview"></a>
 
 Seven clips of the same man, one line per scene, cut to about 2 s each. Every clip used this video prompt with its line swapped in (`seedance-2.5`, 4 s, 720p):
 
@@ -115,7 +115,7 @@ Keep this photo exactly: same man, same face, glasses, beard, sweater, trousers,
 
 ### Train scene · 10 s
 
-<a href="./assets/clips/train.mp4"><img src="./assets/frames/train.jpg" width="640" alt="Seedance 2.5 train scene example start frame"></a>
+<a href="./assets/clips/train.mp4"><img src="./assets/previews/train.gif" width="640" alt="Seedance 2.5 train scene example clip, silent preview"></a>
 
 Video prompt (`seedance-2.5`, 10 s, 720p):
 
