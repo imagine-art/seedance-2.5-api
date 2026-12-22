@@ -1,4 +1,4 @@
-"""Seedance 2.5 through the ImagineArt API: start frame (imagineart-2.0), then image-to-video (seedance-2.5).
+"""Seedance 2.5 through the ImagineArt API: start frame (imagineart-2.0), then image-to-video (seedance-2.5-frames).
 
 pip install requests, set IMAGINE_API_KEY, then: python examples/python.py
 """
@@ -35,5 +35,5 @@ frame = generate("image", {"model": "imagineart-2.0", "input": {"prompt": FRAME_
 frame_url = frame["images"][0]["url"]
 print("start frame:", frame_url)
 
-clip = generate("video", {"model": "seedance-2.5", "input": {"image_url": frame_url, "prompt": VIDEO_PROMPT, "duration": 10, "resolution": "720P"}})
+clip = generate("video", {"model": "seedance-2.5-frames", "input": {"image_url": frame_url, "prompt": VIDEO_PROMPT, "duration": 10, "resolution": "720P"}})
 print("video:", clip["videos"][0]["url"])
