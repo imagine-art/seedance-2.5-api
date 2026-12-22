@@ -2,7 +2,7 @@
 
 # Seedance 2.5 API (Seedance-2.5 API, ByteDance Seedance 2.5)
 
-**TL;DR:** Seedance 2.5 is ByteDance's video model for multi-shot scenes. Through the ImagineArt API it turns one start image and a shot list into a 3 to 12 second clip at 480p, 720p or 1080p, with sound. It costs $0.195 per second at 720p ($0.975 for a 5 s clip), from $0.087 per second at 480p.
+**TL;DR:** Seedance 2.5 is ByteDance's video model for multi-shot scenes. Through the ImagineArt API it turns one start image and a shot list into a 4 to 30 second clip at 480p, 720p or 1080p, with sound. It costs $0.195 per second at 720p ($0.975 for a 5 s clip), from $0.087 per second at 480p.
 
 [![GitHub stars](https://img.shields.io/github/stars/imagine-art/seedance-2.5-api?style=flat&label=stars)](https://github.com/imagine-art/seedance-2.5-api) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE) [![Powered by ImagineArt](https://img.shields.io/badge/Powered_by-ImagineArt-111111)](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=badge)
 
@@ -65,7 +65,7 @@ Real Seedance 2.5 clips with the exact prompts that made them. Click a clip to w
 
 <a href="./assets/clips/talking.mp4"><img src="./assets/hero.gif" width="640" alt="Seedance 2.5 talking example clip, silent preview"></a>
 
-Seven clips of the same man, one line per scene, cut to about 2 s each. Every clip used this video prompt with its line swapped in (`seedance-2.5`, 4 s, 720p):
+Seven clips of the same man, one line per scene, cut to about 2 s each. Every clip used this video prompt with its line swapped in (`seedance-2.5-frames`, 4 s, 720p):
 
 ```text
 He looks into the lens and says: "Okay. So this is me." Warm, low male voice, light American accent, relaxed and a little amused, like talking to a friend. Natural lip-sync, real breathing, tiny head movements, eyes stay on the lens, one small smile at the end. Locked-off camera. Sound: his voice and quiet room tone only, no music, no subtitles, no text.
@@ -125,7 +125,7 @@ Keep this photo exactly: same man, same face, glasses, beard, sweater, trousers,
 
 <a href="./assets/clips/train.mp4"><img src="./assets/previews/train.gif" width="640" alt="Seedance 2.5 train scene example clip, silent preview"></a>
 
-Video prompt (`seedance-2.5`, 10 s, 720p):
+Video prompt (`seedance-2.5-frames`, 10 s, 720p):
 
 ```text
 Visual rule: real 35mm film look, soft overcast daylight in a quiet train carriage, the same young man in the cream cardigan in every shot, plain glass of iced coffee with a straw, no text anywhere. Shot 1 (0-4s) medium wide: he types on the laptop, glances out the window at the countryside sliding past, picks up the glass and takes a slow sip through the straw. Shot 2 (4-7s) close-up: still sipping, he reads the screen and his eyebrows lift slightly. Shot 3 (7-10s) medium: he lowers the glass, smiles to himself, sets it down and keeps typing. Real hands, five fingers, the straw stays in the glass. Sound: steady train rumble, keyboard clicks, ice clinking in the glass, no music, no dialogue.
@@ -148,14 +148,14 @@ Get an API key at [platform.imagine.art](https://platform.imagine.art/?utm_sourc
 export IMAGINE_API_KEY=your_key
 ```
 
-Seedance 2.5 on the API is image-to-video: make a start frame (any image model; here `imagineart-2.0`), then animate it.
+`seedance-2.5-frames` is image-to-video: make a start frame (any image model; here `imagineart-2.0`), then animate it.
 
 ### curl
 
 ```bash
 curl -s https://api.imagine.art/v1/video/generate \
   -H "Authorization: Bearer $IMAGINE_API_KEY" -H "Content-Type: application/json" \
-  -d '{"model": "seedance-2.5", "input": {"image_url": "https://…/start.jpg", "prompt": "the rider leans into the turn as the sun breaks through", "duration": 9, "resolution": "720P"}}'
+  -d '{"model": "seedance-2.5-frames", "input": {"image_url": "https://…/start.jpg", "prompt": "the rider leans into the turn as the sun breaks through", "duration": 9, "resolution": "720P"}}'
 # -> {"status":"success","data":{"id":"…"}}. Poll GET /v1/generations/<id>/status until data.status is "completed"; the clip is data.videos[0].url
 ```
 
@@ -174,7 +174,7 @@ const frame = await imagine.image.generate({
 });
 
 const clip = await imagine.video.generate({
-  model: "seedance-2.5",
+  model: "seedance-2.5-frames",
   input: { image_url: frame.images?.[0]?.url, prompt: "the rider leans into the turn as the sun breaks through", duration: 9, resolution: "720P" },
 });
 
@@ -195,16 +195,16 @@ claude mcp add --transport http --scope user ImagineArt https://mcp.imagine.art 
 
 ## Seedance 2.5 parameters
 
-`POST https://api.imagine.art/v1/video/generate` with `{"model": "seedance-2.5", "input": {…}}`. Mode: image-to-video.
+`POST https://api.imagine.art/v1/video/generate` with `{"model": "seedance-2.5-frames", "input": {…}}`. Mode: image-to-video.
 
 | Input | Type | Required | Range | Example |
 |---|---|---|---|---|
 | `image_url` | string (URL) | yes | public image URL, up to 2,048 characters | `"https://…/start.jpg"` |
 | `prompt` | string | yes | 1 to 2,000 characters | `"Shot 1 (0-3s): …"` |
-| `duration` | integer | no | 3 to 12 seconds | `9` |
+| `duration` | integer | no | 4 to 30 seconds | `9` |
 | `resolution` | string | no | "480P", "720P" or "1080P" | `"720P"` |
 
-Output is MP4 with an AAC stereo track. The frame follows the start image's aspect ratio. Live list: `GET https://api.imagine.art/v1/models/seedance-2.5`.
+Output is MP4 with an AAC stereo track. The frame follows the start image's aspect ratio. Live list: `GET https://api.imagine.art/v1/models/seedance-2.5-frames`.
 
 ## Seedance 2.5 prompt tips
 
@@ -225,15 +225,15 @@ Made a good Seedance 2.5 clip? [Share the prompt](https://github.com/imagine-art
 
 **How do I call the Seedance 2.5 API from Python?** POST JSON to `/v1/video/generate` and poll `/v1/generations/<id>/status`. [`examples/python.py`](./examples/python.py) does it in about 40 lines with `requests`.
 
-**How long can a Seedance 2.5 clip be?** 12 seconds through the API (`duration` 3 to 12).
+**How long can a Seedance 2.5 clip be?** 30 seconds (`duration` 4 to 30).
 
 **Does it generate audio?** Yes. Every example clip came back with an AAC stereo track. Describe the sound in the prompt; there is no input to turn audio off.
 
 **Can I use the videos commercially?** See ImagineArt's terms on [platform.imagine.art](https://platform.imagine.art/?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=faq-terms).
 
-**Seedance 2.5 vs Kling 4: which should I use?** Seedance 2.5: 3 to 12 s, 480p to 1080p, multi-shot prompts. Kling 4: 3 to 30 s, 720p or 1080p. Both made the same tea clip [above](#same-prompt-4-models); see [Kling 4 API](https://github.com/imagine-art/kling-4-api) for its examples.
+**Seedance 2.5 vs Kling 4: which should I use?** Seedance 2.5: 4 to 30 s, 480p to 1080p, multi-shot prompts. Kling 4: 3 to 30 s, 720p or 1080p. Both made the same tea clip [above](#same-prompt-4-models); see [Kling 4 API](https://github.com/imagine-art/kling-4-api) for its examples.
 
-**Is text-to-video available?** Not through the API: `image_url` is required. Make the start frame with any image model, as in the quickstart.
+**Is text-to-video available?** Yes: send a `prompt` and no `image_url` to `seedance-2.5`. To animate an image, use `seedance-2.5-frames`, as in the quickstart.
 
 ## Related projects
 

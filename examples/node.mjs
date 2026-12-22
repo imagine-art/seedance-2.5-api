@@ -14,7 +14,7 @@ const frame = await imagine.image.generate({
 console.log("start frame:", frame.images?.[0]?.url);
 
 const clip = await imagine.video.generate(
-  { model: "seedance-2.5", input: { image_url: frame.images?.[0]?.url, prompt: VIDEO_PROMPT, duration: 10, resolution: "720P" } },
+  { model: "seedance-2.5-frames", input: { image_url: frame.images?.[0]?.url, prompt: VIDEO_PROMPT, duration: 10, resolution: "720P" } },
   { timeoutMs: 15 * 60_000 },
 );
 console.log("video:", clip.videos?.[0]?.url);
