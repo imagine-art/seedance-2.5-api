@@ -161,6 +161,27 @@ curl -s https://api.imagine.art/v1/video/generate \
 
 Full loop with the start frame and polling: [`examples/curl.sh`](./examples/curl.sh).
 
+### Polling and recovery (Python and Bash examples)
+
+Both direct examples print each image and video generation ID to stderr immediately after submission. Each generation has its own **900-second (15-minute) polling deadline**, starting after its POST succeeds. Elapsed time includes status requests, 5-second polling intervals and retry delays. Set a different timeout with `--timeout` (Python accepts positive fractional seconds; Bash accepts whole seconds; maximum 86,400 seconds):
+
+```bash
+python examples/python.py
+python examples/python.py --timeout 1200
+bash examples/curl.sh
+bash examples/curl.sh --timeout 1200
+```
+
+If polling stops, use the printed ID to check the *existing* generation without another submission:
+
+```bash
+python examples/python.py --resume video GENERATION_ID
+bash examples/curl.sh --resume video GENERATION_ID
+# Replace video with image to retrieve an existing start-frame URL.
+```
+
+Resume mode only polls and prints the selected generation's asset URL; resuming an image does not automatically create a video. It uses a fresh per-generation deadline. Status GETs retry connection errors, timeouts, HTTP 429 and selected 5xx responses up to three consecutive times with bounded backoff. A valid `Retry-After` delay is honored within the remaining deadline (Python accepts HTTP dates; Bash accepts seconds). Authentication, TLS certificate and other permanent errors stop immediately. Generation POSTs have a 60-second request timeout and are never automatically retried; if a submission response is lost, check your account before sending it again. Ctrl-C stops local polling, **not** the remote generation; resume with the printed ID. Python Requests' timeout limits socket inactivity, not total request wall-clock time: the example checks its elapsed deadline when the request returns, but a slow continuous response can run past that deadline before control returns. Bash curl's `--max-time` bounds each GET by its remaining budget. Run offline regression tests with `python -m unittest discover -s tests -v` after installing `requests` and ensuring `jq` is available.
+
 ### Node.js with [@imagineartofficial/sdk](https://github.com/imagine-art/imagine-js)
 
 ```js
