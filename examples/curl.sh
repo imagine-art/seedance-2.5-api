@@ -8,10 +8,33 @@ FRAME_PROMPT="Real 35mm film still, medium-wide shot across a table in a quiet t
 VIDEO_PROMPT="Visual rule: real 35mm film look, soft overcast daylight in a quiet train carriage, the same young man in the cream cardigan in every shot, plain glass of iced coffee with a straw, no text anywhere. Shot 1 (0-4s) medium wide: he types on the laptop, glances out the window at the countryside sliding past, picks up the glass and takes a slow sip through the straw. Shot 2 (4-7s) close-up: still sipping, he reads the screen and his eyebrows lift slightly. Shot 3 (7-10s) medium: he lowers the glass, smiles to himself, sets it down and keeps typing. Real hands, five fingers, the straw stays in the glass. Sound: steady train rumble, keyboard clicks, ice clinking in the glass, no music, no dialogue."
 
 post() { curl -sSf "$API/$1" -H "Authorization: Bearer $IMAGINE_API_KEY" -H "Content-Type: application/json" -d "$2"; }
+generation_id() {
+  jq -er '.data.id | select(
+    type == "string" and length > 0 and . != "." and . != ".." and
+    (test("[\\\\/?#%[:space:][:cntrl:]]") | not)
+  )' <<<"$1" 2>/dev/null || {
+    echo "$2 generation submission returned an invalid ID" >&2
+    return 1
+  }
+}
+asset_url() {
+  jq -er --arg asset "$2" '.data[$asset][0].url | select(
+    type == "string" and
+    test("^https?://(\\[[0-9a-f:.]+\\]|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)(:[0-9]{1,5})?([/?#][^[:space:][:cntrl:]]*)?$"; "i") and
+    ((capture("^https?://(?:\\[[0-9a-f:.]+\\]|[a-z0-9.-]+)(?::(?<port>[0-9]{1,5}))?"; "i").port // "0" | tonumber) <= 65535)
+  )' <<<"$1" 2>/dev/null || {
+    echo "$3 generation completed without a valid $4 URL" >&2
+    return 1
+  }
+}
 wait_for() {
   while :; do
     s=$(curl -sSf "$API/generations/$1/status" -H "Authorization: Bearer $IMAGINE_API_KEY") || exit 1
-    case $(jq -r .data.status <<<"$s") in
+    status=$(jq -er '.data.status | select(type == "string" and length > 0)' <<<"$s" 2>/dev/null) || {
+      echo "generation $1 returned an invalid status response" >&2
+      return 1
+    }
+    case $status in
       completed) echo "$s"; return ;;
       failed) echo "generation $1 failed" >&2; exit 1 ;;
     esac
@@ -19,9 +42,13 @@ wait_for() {
   done
 }
 
-id=$(post image/generate "$(jq -n --arg p "$FRAME_PROMPT" '{model: "imagineart-2.0", input: {prompt: $p, aspect_ratio: "16:9"}}')" | jq -r .data.id)
-frame=$(wait_for "$id" | jq -r '.data.images[0].url')
+response=$(post image/generate "$(jq -n --arg p "$FRAME_PROMPT" '{model: "imagineart-2.0", input: {prompt: $p, aspect_ratio: "16:9"}}')")
+id=$(generation_id "$response" image)
+response=$(wait_for "$id")
+frame=$(asset_url "$response" images image image)
 echo "start frame: $frame"
 
-id=$(post video/generate "$(jq -n --arg u "$frame" --arg p "$VIDEO_PROMPT" '{model: "seedance-2.5-frames", input: {image_url: $u, prompt: $p, duration: 10, "resolution": "720P"}}')" | jq -r .data.id)
-wait_for "$id" | jq -r '.data.videos[0].url'
+response=$(post video/generate "$(jq -n --arg u "$frame" --arg p "$VIDEO_PROMPT" '{model: "seedance-2.5-frames", input: {image_url: $u, prompt: $p, duration: 10, "resolution": "720P"}}')")
+id=$(generation_id "$response" video)
+response=$(wait_for "$id")
+asset_url "$response" videos video video

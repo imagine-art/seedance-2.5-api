@@ -161,6 +161,8 @@ curl -s https://api.imagine.art/v1/video/generate \
 
 Full loop with the start frame and polling: [`examples/curl.sh`](./examples/curl.sh).
 
+The Bash example checks generation IDs and completed image/video URLs before using them. It exits with a stage-specific error if a response is incomplete, so an invalid start-frame URL is never sent to video generation. Run its offline regression tests with `python -m unittest discover -s tests -v` (requires `jq`; no API key or paid request).
+
 ### Node.js with [@imagineartofficial/sdk](https://github.com/imagine-art/imagine-js)
 
 ```js
