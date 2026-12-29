@@ -35,6 +35,31 @@ class Plan(unittest.TestCase):
             self.assertIn(f"segment 1: 20s, {20 * rates[resolution]} credits", text)
         self.assertEqual(self.plan("--resolution", "4K")[0], 1)
 
+    def total(self, keyframes):
+        """Plan two segments with identical shots between the given keyframes."""
+        segment = {"shots": [{"seconds": 10, "action": "the camera moves forward"}]}
+        with tempfile.TemporaryDirectory() as folder:
+            for name, pixels in (("a.png", b"a"), ("b.png", b"b"), ("copy.png", b"a")):
+                (Path(folder) / name).write_bytes(b"\x89PNG\r\n\x1a\n" + pixels)
+            path = Path(folder) / "loop.json"
+            path.write_text(json.dumps({"keyframes": keyframes, "segments": [segment, segment]}))
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                self.assertEqual(sequence.main(["plan", str(path)]), 0)
+        return float(printed.getvalue().split("total: 20s, ")[1].split()[0])
+
+    def test_segments_between_different_pending_keyframes_are_each_priced(self):
+        catalog = api.load_snapshot()
+        image = api.credits(catalog, api.IMAGE_MODEL, {})
+        clip = api.credits(catalog, api.FRAMES_MODEL, {"duration": 10, "resolution": "720P"})
+        red, blue, green = ({"prompt": f"a {colour} door"} for colour in ("red", "blue", "green"))
+        a, b, copy = ({"file": name} for name in ("a.png", "b.png", "copy.png"))
+        self.assertEqual(self.total([red, blue, green]), 3 * image + 2 * clip)
+        self.assertEqual(self.total([a, b, a]), 2 * clip)
+        # The same pictures again are made and rendered once, so they are priced once.
+        self.assertEqual(self.total([red, red, red]), image + clip)
+        self.assertEqual(self.total([a, copy, a]), clip)
+
 
 class Server:
     def __init__(self):

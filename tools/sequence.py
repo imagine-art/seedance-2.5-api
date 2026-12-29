@@ -112,12 +112,27 @@ def keyframe_requests(spec: dict, catalog: dict) -> dict:
     return wanted
 
 
-def with_placeholders(spec: dict) -> dict:
-    """The same sequence with a stand-in URL for every keyframe not made yet, for checking and pricing."""
+def keyframe_identities(spec: dict, wanted: dict, files: dict) -> dict:
+    """{number: digest} for each keyframe still to be made or uploaded. Equal digests are one picture."""
+    digests = {n: "file-" + hashlib.sha256(data).hexdigest()[:16] for n, (data, _) in files.items()}
+    for number, (body, parent) in wanted.items():  # In keyframe order, so a parent comes before its edits.
+        # Identify an image by its prompt and parent, not the parent's signed URL, which can change.
+        source = digests.get(parent, spec["keyframes"][parent - 1]) if parent else None
+        stable = {name: value for name, value in body["input"].items() if name != "image_urls"}
+        digests[number] = fingerprint({"model": body["model"], "input": stable, "like": source})
+    return digests
+
+
+def with_placeholders(spec: dict, digests: dict) -> dict:
+    """The same sequence with a stand-in URL for every keyframe not made yet, for checking and pricing.
+
+    Each picture gets its own stand-in: segments that differ only in a keyframe are each paid for.
+    """
     frames = spec.get("keyframes")
     if not isinstance(frames, list):
         return spec
-    return {**spec, "keyframes": [_PLACEHOLDER if isinstance(f, dict) else f for f in frames]}
+    return {**spec, "keyframes": [f"https://example.com/{digests[n]}.png" if isinstance(f, dict) else f
+                                  for n, f in enumerate(frames, 1)]}
 
 
 def keyframe_files(spec: dict, folder: Path) -> dict:
@@ -420,17 +435,12 @@ def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: 
     files = keyframe_files(spec, folder)
     if not wanted and not files:
         raise api.SpecError("every keyframe is already a URL; go straight to 'render'")
-    compile_sequence(with_placeholders(spec), catalog)  # Do not pay for frames of an invalid sequence.
+    digests = keyframe_identities(spec, wanted, files)
+    compile_sequence(with_placeholders(spec, digests), catalog)  # Do not pay for frames of an invalid sequence.
     out.mkdir(parents=True, exist_ok=True)
     with locked(out):
         state = load_state(out)
         jobs = state["jobs"]
-        # Identify an image by its prompt and parent, not the parent's signed URL, which can change.
-        digests = {n: "file-" + hashlib.sha256(data).hexdigest()[:16] for n, (data, _) in files.items()}
-        for number, (body, parent) in wanted.items():
-            source = digests.get(parent, spec["keyframes"][parent - 1]) if parent else None
-            stable = {name: value for name, value in body["input"].items() if name != "image_urls"}
-            digests[number] = fingerprint({"model": body["model"], "input": stable, "like": source})
         for number, (body, parent) in wanted.items():
             if jobs.get(digests[number], {}).get("status") == "submitting":
                 if parent:  # Match on the picture that was really sent.
@@ -615,7 +625,8 @@ def main(argv=None) -> int:
                 return 0
             stills = keyframe_requests(spec, catalog) if args.command == "plan" else {}
             files = keyframe_files(spec, Path(args.file).parent) if args.command == "plan" else {}
-            bodies = compile_sequence(with_placeholders(spec) if stills or files else spec, catalog)
+            digests = keyframe_identities(spec, stills, files)
+            bodies = compile_sequence(with_placeholders(spec, digests) if digests else spec, catalog)
             if args.command == "plan":
                 for number, body in enumerate(bodies, 1):
                     cost = total_credits(catalog, [body])
@@ -624,8 +635,9 @@ def main(argv=None) -> int:
                 unique = list({fingerprint(b): b for b in bodies}.values())
                 cost = total_credits(catalog, unique)
                 if stills:
-                    extra = total_credits(catalog, [body for body, _ in stills.values()])
-                    print(f"keyframes to make: {len(stills)}, {extra} credits ({api.usd(extra)})")
+                    images = {digests[n]: body for n, (body, _) in stills.items()}  # Repeats are made once.
+                    extra = total_credits(catalog, list(images.values()))
+                    print(f"keyframes to make: {len(images)}, {extra} credits ({api.usd(extra)})")
                     cost += extra
                 print(f"total: {seconds}s, {cost} credits ({api.usd(cost)})")
                 return 0
