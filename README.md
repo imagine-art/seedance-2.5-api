@@ -212,6 +212,22 @@ curl -s https://api.imagine.art/v1/video/generate \
 
 A shot list is JSON: `shots` (each with `seconds`, `action` and optionally `framing`), plus optional `rule`, `sound`, `resolution` (default `"720P"`), `image_url`, `end_image_url` and `aspect_ratio`. Without `image_url` the request goes to `seedance-2.5` (text-to-video). Unknown keys are errors, so a typo cannot quietly change what you are billed for. See [the example](./examples/shotlists/train.json); its image URL is a placeholder, so replace it before sending. Add `--live` to check against today's limits and prices instead of [the saved copy](./tools/api_snapshot.json).
 
+### Videos longer than 30 seconds
+
+[`tools/sequence.py`](./tools/sequence.py) chains several generations through keyframes: segment N starts on keyframe N and ends on keyframe N+1 (`end_image_url`), so neighbouring clips meet on the same picture. Motion and sound can still change at a join.
+
+```bash
+python tools/sequence.py plan examples/sequences/day.json                      # free: 40s, 2640 credits
+python tools/sequence.py render my-story.json --out out/story --max-credits 2640   # spends credits
+```
+
+A sequence file lists `keyframes` (public image URLs; leave out the last one for an open ending) and `segments`, each with its own `shots`; `rule`, `sound` and `resolution` are shared. The [example](./examples/sequences/day.json) has placeholder URLs. `render` needs `IMAGINE_API_KEY` and, to join the clips, `ffmpeg`.
+
+- Every segment is validated and priced with live data before the first one is submitted, and nothing above `--max-credits` is sent.
+- `out/story/state.json` records each submission. Running the command again resumes, and editing one segment regenerates only that segment.
+- If a submission gets no answer, the job may exist and be billed. `render` stops and asks you to check before using `--retry-unknown`.
+- Clips are downloaded as they finish. `python tools/sequence.py stitch --out out/story` joins them again, offline.
+
 ## Seedance 2.5 parameters
 
 `POST https://api.imagine.art/v1/video/generate` with `{"model": "seedance-2.5-frames", "input": {…}}`. Mode: image-to-video.

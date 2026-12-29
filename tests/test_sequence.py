@@ -1,0 +1,204 @@
+"""Sequence tests. The API is a local stand-in server; nothing here reaches ImagineArt or spends credits."""
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+import support
+import seedance_api as api
+import sequence
+
+FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+
+
+class Server:
+    def __init__(self):
+        self.posts, self.seen_auth, self.post_code, self.outcome = [], {}, 200, "completed"
+        server = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def reply(self, code, payload, headers=()):
+                raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+                self.send_response(code)
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_POST(self):
+                server.posts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                if server.post_code == 302:
+                    return self.reply(302, {}, [("Location", server.url + "/elsewhere")])
+                self.reply(server.post_code, {"data": {"id": f"job-{len(server.posts)}"}})
+
+            def do_GET(self):
+                server.seen_auth[self.path] = self.headers.get("Authorization")
+                if self.path.startswith("/asset/"):
+                    return self.reply(200, b"clip-bytes")
+                job = self.path.split("/")[-2]
+                self.reply(200, {"data": {"status": server.outcome, "videos": [{"url": f"{server.url}/asset/{job}"}]}})
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+class Render(unittest.TestCase):
+    def setUp(self):
+        self.catalog = api.load_snapshot()
+        self.spec = json.loads((support.ROOT / "examples/sequences/day.json").read_text(encoding="utf-8"))
+        self.server = Server()
+        self.addCleanup(self.server.close)
+        environment = patch.dict(os.environ, {"IMAGINE_BASE_URL": self.server.url, "no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"})
+        environment.start()
+        self.addCleanup(environment.stop)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name) / "out"
+        quiet = contextlib.redirect_stderr(io.StringIO())
+        quiet.__enter__()
+        self.addCleanup(quiet.__exit__, None, None, None)
+
+    def render(self, max_credits=10_000, **options):
+        bodies = sequence.compile_sequence(self.spec, self.catalog)
+        return sequence.render(bodies, self.catalog, self.out, "secret", max_credits, interval=0, **options)
+
+    def test_segments_share_their_boundary_keyframe(self):
+        first, second = sequence.compile_sequence(self.spec, self.catalog)
+        self.assertEqual(first["input"]["end_image_url"], second["input"]["image_url"])
+
+    def test_open_ending_and_keyframe_count(self):
+        self.spec["keyframes"].pop()
+        self.assertNotIn("end_image_url", sequence.compile_sequence(self.spec, self.catalog)[-1]["input"])
+        self.spec["keyframes"].pop()
+        with self.assertRaisesRegex(api.SpecError, "need 3 keyframes"):
+            sequence.compile_sequence(self.spec, self.catalog)
+
+    def test_second_run_submits_and_pays_nothing(self):
+        clips = self.render()
+        self.assertEqual([c.read_bytes() for c in clips], [b"clip-bytes"] * 2)
+        self.assertEqual(self.render(max_credits=0), clips)
+        self.assertEqual(len(self.server.posts), 2)
+
+    def test_api_key_is_not_sent_to_the_asset_host(self):
+        self.render()
+        assets = [auth for path, auth in self.server.seen_auth.items() if path.startswith("/asset/")]
+        self.assertEqual(assets, [None, None])
+
+    def test_budget_is_checked_before_the_first_submission(self):
+        with self.assertRaisesRegex(sequence.RenderError, "above --max-credits"):
+            self.render(max_credits=1)
+        self.assertEqual(self.server.posts, [])
+
+    def test_limits_must_be_real_numbers(self):
+        for bad in ("nan", "inf", "-1"):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                sequence.main(["render", "x.json", "--out", str(self.out), "--max-credits", bad])
+
+    def test_editing_one_segment_regenerates_only_that_one(self):
+        self.render()
+        self.spec["segments"][1]["shots"][0]["action"] = "rain starts outside"
+        self.render()
+        self.assertEqual(len(self.server.posts), 3)
+
+    def test_lost_submission_is_not_repeated_without_consent(self):
+        self.server.post_code = 500
+        with self.assertRaisesRegex(sequence.RenderError, "outcome unknown"):
+            self.render()
+        self.server.post_code = 200
+        with self.assertRaisesRegex(sequence.RenderError, "outcome unknown"):
+            self.render()
+        self.assertEqual(len(self.server.posts), 1)
+        self.render(retry_unknown=True)
+        self.assertEqual(len(self.server.posts), 3)
+
+    def test_rejected_submission_can_simply_be_run_again(self):
+        self.server.post_code = 402
+        with self.assertRaisesRegex(sequence.RenderError, "rejected with HTTP 402"):
+            self.render()
+        self.server.post_code = 200
+        self.render()
+
+    def test_redirects_are_not_followed_with_the_key(self):
+        self.server.post_code = 302
+        with self.assertRaises(sequence.RenderError):
+            self.render()
+        self.assertNotIn("/elsewhere", self.server.seen_auth)
+
+    def test_timeout_resumes_the_same_job(self):
+        self.server.outcome = "processing"
+        with self.assertRaisesRegex(sequence.RenderError, "resume"):
+            self.render(timeout=0)
+        self.server.outcome = "completed"
+        self.render()
+        self.assertEqual(len(self.server.posts), 2)
+
+    def test_failed_generation_stops_then_is_resubmitted(self):
+        self.server.outcome = "failed"
+        with self.assertRaisesRegex(sequence.RenderError, "segment 1"):
+            self.render()
+        self.assertEqual(len(self.server.posts), 1)  # Later segments were not paid for.
+        self.server.outcome = "completed"
+        self.render()
+        self.assertEqual(len(self.server.posts), 3)
+
+    def test_corrupt_state_and_live_lock_stop_the_run(self):
+        self.out.mkdir(parents=True)
+        (self.out / ".lock").touch()
+        with self.assertRaisesRegex(sequence.RenderError, "another render"):
+            self.render()
+        (self.out / ".lock").unlink()
+        (self.out / "state.json").write_text("{")
+        with self.assertRaisesRegex(sequence.RenderError, "unreadable"):
+            self.render()
+        self.assertEqual(self.server.posts, [])
+
+
+@unittest.skipUnless(FFMPEG, "ffmpeg not installed")
+class Stitch(unittest.TestCase):
+    def clip(self, path, size, audio=True):
+        command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc=size={size}:rate=24:duration=2"]
+        if audio:
+            command += ["-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "aac"]
+        subprocess.run(command + ["-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
+
+    def test_joins_drop_the_repeated_frame_and_keep_sound_in_step(self):
+        with tempfile.TemporaryDirectory() as folder:
+            clips = [Path(folder) / f"{n}.mp4" for n in range(3)]
+            self.clip(clips[0], "320x180")
+            self.clip(clips[1], "320x180", audio=False)
+            self.clip(clips[2], "160x120")
+            target = Path(folder) / "sequence.mp4"
+            sequence.stitch(clips, target)
+            raw = subprocess.run(
+                ["ffprobe", "-v", "error", "-count_frames", "-show_entries",
+                 "stream=codec_type,width,height,nb_read_frames,duration", "-of", "json", str(target)],
+                check=True, capture_output=True, text=True).stdout
+            streams = {s["codec_type"]: s for s in json.loads(raw)["streams"]}
+            self.assertEqual(int(streams["video"]["nb_read_frames"]), 48 + 47 + 47)
+            self.assertEqual((streams["video"]["width"], streams["video"]["height"]), (320, 180))
+            self.assertAlmostEqual(float(streams["audio"]["duration"]), 142 / 24, delta=0.06)
+
+    def test_missing_clip(self):
+        with self.assertRaisesRegex(sequence.RenderError, "missing"):
+            sequence.stitch([Path("nope.mp4")], Path("out.mp4"))
+
+
+if __name__ == "__main__":
+    unittest.main()

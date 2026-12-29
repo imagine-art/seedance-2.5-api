@@ -1,0 +1,24 @@
+{
+  "resolution": "720P",
+  "rule": "real 35mm film look, the same man in the olive sweater in every shot, no text anywhere",
+  "sound": "quiet room tone, soft footsteps, no music, no dialogue",
+  "keyframes": [
+    "https://example.com/1-morning.jpg",
+    "https://example.com/2-window.jpg",
+    "https://example.com/3-evening.jpg"
+  ],
+  "segments": [
+    {
+      "shots": [
+        {"seconds": 8, "framing": "medium wide", "action": "he sits on the leather sofa, rubs his eyes, then stands up slowly"},
+        {"seconds": 12, "framing": "tracking", "action": "he walks to the window and looks out at the trees"}
+      ]
+    },
+    {
+      "shots": [
+        {"seconds": 10, "framing": "close-up", "action": "the daylight fades to blue dusk across his face"},
+        {"seconds": 10, "framing": "medium", "action": "he switches on the lamp, sits back down and smiles"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Make videos longer than one Seedance 2.5 generation by chaining keyframes.
+
+Segment N starts on keyframe N and ends on keyframe N+1 (`end_image_url`), so neighbouring
+segments meet on the same picture. The last segment may be left open-ended.
+
+    python tools/sequence.py plan   examples/sequences/day.json
+    python tools/sequence.py render my-story.json --out out/story --max-credits 3000
+    python tools/sequence.py stitch --out out/story
+
+`plan` is offline and free. `render` spends credits and needs IMAGINE_API_KEY; it records every
+submission in <out>/state.json so that running it again never pays for the same segment twice.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import http.client
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import seedance_api as api
+import shotlist
+
+_TOP = {"keyframes", "segments", "resolution", "rule", "sound"}
+_SEGMENT = {"shots", "rule", "sound"}
+_TRANSIENT = {429, 500, 502, 503, 504}
+_NETWORK = (OSError, http.client.HTTPException)
+
+
+class RenderError(RuntimeError):
+    pass
+
+
+def compile_sequence(spec: dict, catalog: dict) -> list:
+    """Return one validated request body per segment. Fails before anything is spent."""
+    shotlist.check_keys(spec, _TOP, "sequence")
+    frames, segments = spec.get("keyframes"), spec.get("segments")
+    if not isinstance(segments, list) or not segments:
+        raise api.SpecError("'segments' must be a non-empty list")
+    if not isinstance(frames, list) or len(frames) not in (len(segments), len(segments) + 1):
+        raise api.SpecError(
+            f"{len(segments)} segment(s) need {len(segments) + 1} keyframes "
+            f"(or {len(segments)} to leave the ending open)"
+        )
+    bodies = []
+    for index, segment in enumerate(segments):
+        where = f"segment {index + 1}"
+        if not isinstance(segment, dict):
+            raise api.SpecError(f"{where} must be an object")
+        shotlist.check_keys(segment, _SEGMENT, where)
+        one = {key: spec[key] for key in ("rule", "sound", "resolution") if key in spec}
+        one.update(segment)
+        one["image_url"] = frames[index]
+        if index + 1 < len(frames):
+            one["end_image_url"] = frames[index + 1]
+        try:
+            bodies.append(shotlist.compile_shotlist(one, catalog))
+        except api.SpecError as error:
+            raise api.SpecError(f"{where}: {error}") from error
+    return bodies
+
+
+def fingerprint(body: dict) -> str:
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def total_credits(catalog: dict, bodies: list) -> float:
+    return sum(api.credits(catalog, b["model"], b["input"]) for b in bodies)
+
+
+# --- state -----------------------------------------------------------------------------------
+
+
+def load_state(out: Path) -> dict:
+    path = out / "state.json"
+    if not path.exists():
+        return {"jobs": {}, "order": []}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        # Never start over silently: that would submit paid jobs a second time.
+        raise RenderError(f"{path} is unreadable ({error}); fix or remove it by hand") from error
+
+
+def save_state(out: Path, state: dict) -> None:
+    temporary = out / "state.json.tmp"
+    temporary.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, out / "state.json")
+
+
+@contextlib.contextmanager
+def locked(out: Path):
+    """Stop two renders of one folder from submitting the same segment."""
+    path = out / ".lock"
+    try:
+        os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        raise RenderError(f"another render is using {out}; if none is running, delete {path}") from None
+    try:
+        yield
+    finally:
+        path.unlink()
+
+
+# --- HTTP ------------------------------------------------------------------------------------
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would forward the Authorization header to wherever a redirect points."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_API = urllib.request.build_opener(_NoRedirect)
+
+
+def _call(path: str, key: str, body: dict = None) -> dict:
+    request = urllib.request.Request(
+        f"{api.base_url()}{path}",
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    with _API.open(request, timeout=60) as response:
+        return json.load(response)["data"]
+
+
+def submit(body: dict, key: str, state: dict, out: Path, digest: str) -> None:
+    """POST once. The intent is saved first, so a lost response is never mistaken for 'not sent'."""
+    state["jobs"][digest] = {"status": "submitting"}
+    save_state(out, state)
+    try:
+        job_id = _call("/video/generate", key, body)["id"]
+        if not isinstance(job_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", job_id):
+            raise ValueError(f"unexpected generation id {job_id!r}")
+    except urllib.error.HTTPError as error:
+        if 400 <= error.code < 500 and error.code != 408:  # Rejected outright: nothing was created.
+            del state["jobs"][digest]
+            save_state(out, state)
+            raise RenderError(f"submission rejected with HTTP {error.code}: {error.read(500).decode(errors='replace')}") from error
+        raise RenderError(_unknown(f"HTTP {error.code}")) from error
+    except (*_NETWORK, ValueError, KeyError, TypeError) as error:
+        raise RenderError(_unknown(repr(error))) from error
+    state["jobs"][digest] = {"status": "submitted", "id": job_id}
+    save_state(out, state)
+
+
+def _unknown(reason: str) -> str:
+    return (
+        f"submission outcome unknown ({reason}). The job may exist and be billed. Check your ImagineArt "
+        "history; if it is not there, run again with --retry-unknown"
+    )
+
+
+def wait(job_id: str, key: str, timeout: float, interval: float) -> dict:
+    deadline, failures = time.monotonic() + timeout, 0
+    while True:
+        try:
+            data = _call(f"/generations/{job_id}/status", key)
+            failures = 0
+            if data["status"] in ("completed", "failed"):
+                return data
+        except urllib.error.HTTPError as error:
+            if error.code not in _TRANSIENT:
+                raise RenderError(f"status check for {job_id} returned HTTP {error.code}") from error
+            failures += 1
+        except (*_NETWORK, ValueError, KeyError, TypeError) as error:
+            failures += 1
+            if failures > 5:
+                raise RenderError(f"status checks for {job_id} keep failing: {error!r}") from error
+        if failures > 5 or time.monotonic() >= deadline:
+            raise RenderError(f"gave up waiting for {job_id}; run the same command again to resume")
+        time.sleep(interval * (1 + failures))
+
+
+def download(url: str, target: Path) -> None:
+    """Fetch a signed asset URL, without the API key, into place only once complete."""
+    allowed = ("https://", "http://") if api.base_url().startswith("http://") else ("https://",)
+    if not isinstance(url, str) or not url.startswith(allowed):
+        raise RenderError(f"refusing to download from {url!r}")
+    part = target.with_name(target.name + ".part")
+    try:
+        with urllib.request.urlopen(url, timeout=120) as response, open(part, "wb") as handle:
+            shutil.copyfileobj(response, handle)
+            expected = response.headers.get("Content-Length")
+        if expected is not None and part.stat().st_size != int(expected):
+            raise OSError("incomplete download")
+        os.replace(part, target)
+    except _NETWORK as error:
+        raise RenderError(f"download failed ({error}); run again to retry, nothing will be resubmitted") from error
+    finally:
+        if part.exists():
+            part.unlink()
+
+
+def render(bodies: list, catalog: dict, out: Path, key: str, max_credits: float,
+           timeout: float = 1800, interval: float = 5, retry_unknown: bool = False) -> list:
+    """Submit what is missing, wait, download. Returns the clip paths in order."""
+    out.mkdir(parents=True, exist_ok=True)
+    with locked(out):
+        state = load_state(out)
+        jobs, digests = state["jobs"], [fingerprint(b) for b in bodies]
+        unknown = [d for d in digests if jobs.get(d, {}).get("status") == "submitting"]
+        if unknown and not retry_unknown:
+            raise RenderError(_unknown("an earlier run stopped mid-submission"))
+        to_pay = {d: b for d, b in zip(digests, bodies) if jobs.get(d, {}).get("status") not in ("submitted", "completed")}
+        cost = total_credits(catalog, list(to_pay.values()))
+        if cost > max_credits:
+            raise RenderError(f"this run needs {cost} credits ({api.usd(cost)}), above --max-credits {max_credits}")
+        print(f"{len(to_pay)} segment(s) to submit: {cost} credits ({api.usd(cost)})", file=sys.stderr)
+        state["order"] = digests
+        save_state(out, state)
+
+        clips = []
+        for number, (digest, body) in enumerate(zip(digests, bodies), 1):
+            clip = out / f"segment-{digest}.mp4"
+            clips.append(clip)
+            if jobs.get(digest, {}).get("status") == "completed" and clip.exists():
+                continue
+            if jobs.get(digest, {}).get("status") not in ("submitted", "completed"):
+                submit(body, key, state, out, digest)
+            job_id = jobs[digest]["id"]
+            print(f"segment {number}/{len(bodies)}: waiting for {job_id}", file=sys.stderr)
+            result = wait(job_id, key, timeout, interval)  # Also refreshes an expired asset URL.
+            if result["status"] == "failed":
+                jobs[digest]["status"] = "failed"
+                save_state(out, state)
+                raise RenderError(f"segment {number} ({job_id}) failed; run again to submit it once more")
+            try:
+                url = result["videos"][0]["url"]
+            except (KeyError, IndexError, TypeError):
+                raise RenderError(f"segment {number} ({job_id}) completed without a video URL") from None
+            download(url, clip)
+            jobs[digest]["status"] = "completed"
+            save_state(out, state)
+        return clips
+
+
+# --- stitching -------------------------------------------------------------------------------
+
+
+def _probe(path: Path) -> dict:
+    command = ["ffprobe", "-v", "error", "-show_entries",
+               "stream=codec_type,width,height,r_frame_rate,duration", "-of", "json", str(path.resolve())]
+    streams = json.loads(subprocess.run(command, check=True, capture_output=True, text=True).stdout)["streams"]
+    video = next(s for s in streams if s["codec_type"] == "video")
+    video["audio"] = any(s["codec_type"] == "audio" for s in streams)
+    return video
+
+
+def stitch(clips: list, target: Path) -> None:
+    """Join clips, dropping each later clip's first frame: it repeats the previous clip's last."""
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        raise RenderError("stitching needs ffmpeg and ffprobe on PATH")
+    missing = [str(c) for c in clips if not c.exists()]
+    if not clips or missing:
+        raise RenderError(f"nothing to stitch, missing: {', '.join(missing) or 'all clips'}")
+    try:
+        info = [_probe(c) for c in clips]
+        width, height, rate = info[0]["width"], info[0]["height"], info[0]["r_frame_rate"]
+        top, bottom = (int(n) for n in rate.split("/"))
+        frame = bottom / top
+        command, graph, pads = ["ffmpeg", "-y", "-v", "error"], [], ""
+        for index, (clip, meta) in enumerate(zip(clips, info)):
+            command += ["-i", str(clip.resolve())]
+            skip = "trim=start_frame=1," if index else ""
+            graph.append(
+                f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={rate},{skip}setpts=PTS-STARTPTS[v{index}]"
+            )
+            length = float(meta["duration"]) - (frame if index else 0)
+            if meta["audio"]:  # Cut or pad the sound to the picture so sync cannot drift across joins.
+                head = f"[{index}:a]" + (f"atrim=start={frame:.6f}," if index else "")
+                audio = head + "asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,apad,"
+            else:
+                audio = "anullsrc=r=48000:cl=stereo,"
+            graph.append(f"{audio}atrim=duration={length:.6f}[a{index}]")
+            pads += f"[v{index}][a{index}]"
+        graph.append(f"{pads}concat=n={len(clips)}:v=1:a=1[v][a]")
+        partial = target.with_name("partial-" + target.name)
+        command += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]", "-c:v", "libx264",
+                    "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
+                    str(partial.resolve())]
+        subprocess.run(command, check=True, capture_output=True, text=True)
+        os.replace(partial, target)
+    except subprocess.CalledProcessError as error:
+        raise RenderError(f"ffmpeg failed: {error.stderr.strip()[-800:]}") from error
+    except (OSError, KeyError, StopIteration, ValueError, ZeroDivisionError) as error:
+        raise RenderError(f"could not stitch: {error!r}") from error
+
+
+def saved_clips(out: Path) -> list:
+    state = load_state(out)
+    if not state["order"]:
+        raise RenderError(f"{out} has no rendered sequence")
+    return [out / f"segment-{digest}.mp4" for digest in state["order"]]
+
+
+def _limit(text: str) -> float:
+    """A spending or time limit. "nan" would pass every comparison, so only real numbers count."""
+    value = float(text)
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError(f"must be a number of 0 or more, not {text}")
+    return value
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    plan = commands.add_parser("plan", help="validate and price, offline and free")
+    plan.add_argument("file")
+    plan.add_argument("--live", action="store_true", help="use today's limits and prices")
+    run = commands.add_parser("render", help="generate, download and stitch (spends credits)")
+    run.add_argument("file")
+    run.add_argument("--out", required=True, type=Path)
+    run.add_argument("--max-credits", required=True, type=_limit, help="refuse to submit more than this")
+    run.add_argument("--timeout", type=_limit, default=1800, help="seconds to wait per segment")
+    run.add_argument("--retry-unknown", action="store_true", help="resubmit a segment whose submission got no answer")
+    run.add_argument("--no-stitch", action="store_true")
+    join = commands.add_parser("stitch", help="join already downloaded segments")
+    join.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "stitch":
+            clips = saved_clips(args.out)
+        else:
+            # Spending decisions use live limits and prices, never a stale copy.
+            live = args.command == "render" or args.live
+            catalog = api.fetch_live() if live else api.load_snapshot()
+            bodies = compile_sequence(shotlist.read_json(args.file), catalog)
+            if args.command == "plan":
+                for number, body in enumerate(bodies, 1):
+                    cost = total_credits(catalog, [body])
+                    print(f"segment {number}: {body['input']['duration']}s, {cost} credits ({api.usd(cost)})")
+                seconds = sum(b["input"]["duration"] for b in bodies)
+                unique = list({fingerprint(b): b for b in bodies}.values())
+                cost = total_credits(catalog, unique)
+                print(f"total: {seconds}s, {cost} credits ({api.usd(cost)})")
+                return 0
+            key = os.environ.get("IMAGINE_API_KEY")
+            if not key:
+                raise RenderError("set IMAGINE_API_KEY (see .env.example)")
+            clips = render(bodies, catalog, args.out, key, args.max_credits, args.timeout,
+                           retry_unknown=args.retry_unknown)
+            if args.no_stitch:
+                return 0
+        stitch(clips, args.out / "sequence.mp4")
+        print(args.out / "sequence.mp4")
+        return 0
+    except (api.SpecError, RenderError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("stopped; jobs already submitted keep running. Run the same command to resume.", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
