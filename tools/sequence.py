@@ -144,6 +144,9 @@ def keyframe_files(spec: dict, folder: Path) -> dict:
             continue
         path = folder / str(frame["file"])
         try:
+            # Uploads get public URLs, and a borrowed sequence file must not choose pictures from elsewhere.
+            if folder.resolve() not in path.resolve().parents:  # resolve() also follows symlinks.
+                raise api.SpecError(f"keyframe {number}: {path} is outside the sequence file's folder; copy it there")
             if path.stat().st_size > _MAX_UPLOAD:
                 raise api.SpecError(f"keyframe {number}: {path} is over 100 MB")
             data = path.read_bytes()

@@ -215,6 +215,23 @@ class Render(unittest.TestCase):
                 sequence.make_keyframes(self.spec, self.catalog, self.out, "secret", 0, folder=self.out.parent)
         self.assertEqual(self.server.puts, [])
 
+    def test_pictures_outside_the_sequence_folder_are_not_uploaded(self):
+        folder = self.out.parent / "story"
+        (folder / "frames").mkdir(parents=True)
+        picture = b"\x89PNG\r\n\x1a\n" + b"pixels"
+        private = self.out.parent / "private.png"
+        private.write_bytes(picture)
+        (folder / "frames" / "link.png").symlink_to(private)
+        for name in ("../private.png", str(private), "frames/link.png"):
+            self.spec["keyframes"][0] = {"file": name}
+            with self.subTest(name=name), self.assertRaisesRegex(api.SpecError, "outside"):
+                sequence.make_keyframes(self.spec, self.catalog, self.out, "secret", 0, folder=folder)
+        self.assertEqual(self.server.puts, [])
+        (folder / "frames" / "own.png").write_bytes(picture)
+        self.spec["keyframes"][0] = {"file": "frames/own.png"}
+        sequence.make_keyframes(self.spec, self.catalog, self.out, "secret", 0, interval=0, folder=folder)
+        self.assertEqual(self.server.puts, [(picture, None)])
+
     def test_render_needs_keyframe_urls(self):
         self.spec["keyframes"] = self.prompted
         with self.assertRaisesRegex(api.SpecError, "run 'keyframes' first"):
