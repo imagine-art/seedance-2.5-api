@@ -39,9 +39,13 @@ def check_prices(readme: str, catalog: dict) -> list:
         ("10 s row of the price table", r"\| 10 s, 1080p \| \*\*(\$[\d.]+)\*\*", (money(10 * r1080),)),
         ("model comparison row", r"\(this page\) \| (\$[\d.]+) \(720p\)", (money(5 * r720),)),
     ]
+    for name, (model, resolution) in api.COMPARED.items():
+        cost = api.credits(catalog, model, {"duration": 5, "resolution": resolution})
+        claims.append((f"{name} comparison price",
+                       rf"^\| {name} \|.*\| (\$[\d.]+) \({resolution.lower()}\) \|", (money(cost),)))
     problems = []
     for label, pattern, expected in claims:
-        found = list(re.finditer(pattern, readme))
+        found = list(re.finditer(pattern, readme, re.MULTILINE))
         if not found:  # A reworded sentence must not quietly stop being checked.
             problems.append(f"README: could not find the {label}; update the pattern in tools/check_drift.py")
         for match in found:

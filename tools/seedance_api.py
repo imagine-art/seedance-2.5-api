@@ -17,6 +17,8 @@ SNAPSHOT_PATH = Path(__file__).with_name("api_snapshot.json")
 TEXT_MODEL = "seedance-2.5"
 FRAMES_MODEL = "seedance-2.5-frames"
 MODELS = (TEXT_MODEL, FRAMES_MODEL)
+# Other models whose prices the README's comparison table quotes: table name -> (model, resolution).
+COMPARED = {"Kling 4": ("kling-4.0-frames", "720p"), "MiniMax H3": ("minimax-h3-frames", "768P")}
 IMAGE_MODEL = "imagineart-2.0"
 EDIT_MODEL = "imagineart-2.0-edit"
 PRICE_GROUPS = {TEXT_MODEL: "video/generate", FRAMES_MODEL: "video/generate",
@@ -47,7 +49,9 @@ def fetch_live() -> dict:
             inputs = _public_get(f"/models/{model}")["inputs"]
             models[model] = {i["name"]: {k: i[k] for k in _LIMITS if i.get(k) is not None} for i in inputs}
         cost = _public_get("/cost")
-        return {"models": models, "prices": {m: cost[group][m] for m, group in PRICE_GROUPS.items()}}
+        prices = {m: cost[group][m] for m, group in PRICE_GROUPS.items()}
+        prices.update({m: cost["video/generate"][m] for m, _ in COMPARED.values()})
+        return {"models": models, "prices": prices}
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
         raise SpecError(f"could not read the live model catalog: {error!r}") from error
 
