@@ -100,6 +100,23 @@ class Render(unittest.TestCase):
         self.render()
         self.assertEqual(len(self.server.posts), 5)
 
+    def test_expired_keyframe_links_are_renewed_without_paying_again(self):
+        self.spec["keyframes"] = self.prompted
+        original = self.spec
+        first = json.loads(self.make_keyframes().read_text())
+        self.spec = first
+        self.render()
+        state = json.loads((self.out / "state.json").read_text())
+        for job in state["jobs"].values():
+            job["at"] = 0  # As if 166 hours had passed.
+        (self.out / "state.json").write_text(json.dumps(state))
+        self.spec = original
+        renewed = json.loads(self.make_keyframes(max_credits=0).read_text())
+        self.assertNotEqual(renewed["keyframes"], first["keyframes"])
+        self.spec = renewed
+        self.render(max_credits=0)
+        self.assertEqual(len(self.server.posts), 5)
+
     def test_keyframe_budget_and_order_are_checked_first(self):
         self.spec["keyframes"] = self.prompted
         with self.assertRaisesRegex(sequence.RenderError, "above --max-credits"):

@@ -39,6 +39,7 @@ import shotlist
 
 _TOP = {"keyframes", "segments", "resolution", "rule", "sound", "aspect_ratio"}
 _PLACEHOLDER = "https://example.com/keyframe.png"
+_REFRESH_AFTER = 160 * 3600  # Signed output links last 166 hours.
 _SEGMENT = {"shots", "rule", "sound"}
 _TRANSIENT = {429, 500, 502, 503, 504}
 _NETWORK = (OSError, http.client.HTTPException)
@@ -115,6 +116,14 @@ def with_placeholders(spec: dict) -> dict:
 
 def fingerprint(body: dict) -> str:
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def segment_fingerprint(body: dict, jobs: dict) -> str:
+    """Fingerprint a segment so that a re-issued link to the same generated keyframe changes nothing."""
+    same = {url: f"keyframe:{digest}" for digest, job in jobs.items() for url in job.get("urls", [])}
+    stable = {name: same.get(value, value) if isinstance(value, str) else value
+              for name, value in body["input"].items()}
+    return fingerprint({**body, "input": stable})
 
 
 def total_credits(catalog: dict, bodies: list) -> float:
@@ -252,7 +261,8 @@ def render(bodies: list, catalog: dict, out: Path, key: str, max_credits: float,
     out.mkdir(parents=True, exist_ok=True)
     with locked(out):
         state = load_state(out)
-        jobs, digests = state["jobs"], [fingerprint(b) for b in bodies]
+        jobs = state["jobs"]
+        digests = [segment_fingerprint(b, jobs) for b in bodies]
         unknown = [d for d in digests if jobs.get(d, {}).get("status") == "submitting"]
         if unknown and not retry_unknown:
             raise RenderError(_unknown("an earlier run stopped mid-submission"))
@@ -319,7 +329,11 @@ def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: 
         for number, (body, parent) in wanted.items():
             digest = digests[number]
             job = jobs.get(digest, {})
-            if job.get("status") != "completed":
+            expired = time.time() - job.get("at", 0) > _REFRESH_AFTER
+            if job.get("status") != "completed" or expired:  # A status check is free and re-signs the link.
+                if job.get("status") == "completed":
+                    print(f"keyframe {number}: link expired, fetching a new one", file=sys.stderr)
+                    job = jobs[digest] = {**job, "status": "submitted"}
                 if job.get("status") != "submitted":
                     if parent:
                         body = {**body, "input": {**body["input"], "image_urls": [frames[parent - 1]]}}
@@ -336,9 +350,11 @@ def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: 
                 except (KeyError, IndexError, TypeError):
                     raise RenderError(f"keyframe {number} ({job_id}) completed without an image URL") from None
                 download(url, out / f"keyframe-{number}-{digest}.img")
-                jobs[digest].update(status="completed", url=url)
+                urls = job.get("urls", [])
+                jobs[digest].update(status="completed", url=url, at=time.time(),
+                                    urls=urls + [url] if url not in urls else urls)
                 save_state(out, state)
-            frames[number - 1] = jobs[digest]["url"]  # Kept as first seen, so 'render' sees no change.
+            frames[number - 1] = jobs[digest]["url"]
             _name_image(out, number, digest)
 
         ready = out / "sequence.json"
