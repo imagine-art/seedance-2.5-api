@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,7 +23,7 @@ FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
 class Server:
     def __init__(self):
         self.posts, self.seen_auth, self.post_code, self.outcome = [], {}, 200, "completed"
-        self.signature, self.puts = 0, []
+        self.signature, self.puts, self.history = 0, [], []
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -55,6 +56,8 @@ class Server:
 
             def do_GET(self):
                 server.seen_auth[self.path] = self.headers.get("Authorization")
+                if self.path.startswith("/generations?"):
+                    return self.reply(200, {"data": server.history})
                 if self.path.startswith("/assets/files/"):
                     return self.reply(200, {"data": {"status": "finished"}})
                 if self.path.startswith("/asset/"):
@@ -127,6 +130,19 @@ class Render(unittest.TestCase):
         self.spec = renewed
         self.render(max_credits=0)
         self.assertEqual(len(self.server.posts), 5)
+
+    def test_unanswered_edited_keyframe_is_recovered(self):
+        self.spec["keyframes"] = ["https://example.com/1.jpg", {"prompt": "dusk", "like": 1},
+                                  "https://example.com/3.jpg"]
+        self.server.post_code = 500
+        with self.assertRaises(sequence.RenderError):
+            self.make_keyframes()
+        sent = self.server.posts[0]
+        self.server.history = [{"id": "job-lost", "model": sent["model"], "input": sent["input"],
+                                "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}]
+        self.server.post_code = 200
+        self.make_keyframes(max_credits=0)
+        self.assertEqual(len(self.server.posts), 1)
 
     def test_keyframe_budget_and_order_are_checked_first(self):
         self.spec["keyframes"] = self.prompted
@@ -211,6 +227,40 @@ class Render(unittest.TestCase):
         self.assertEqual(len(self.server.posts), 1)
         self.render(retry_unknown=True)
         self.assertEqual(len(self.server.posts), 3)
+
+    def lose_first_submission(self, **changes):
+        """The server takes the job, the answer is lost, and the job shows up in the history."""
+        self.server.post_code = 500
+        with self.assertRaises(sequence.RenderError):
+            self.render()
+        self.server.post_code = 200
+        sent = self.server.posts[0]
+        entry = {"id": "job-lost", "model": sent["model"], "input": {**sent["input"], "seed": 7},
+                 "created_at": time.strftime("%Y-%m-%dT%H:%M:%S.12345Z", time.gmtime())}
+        entry.update(changes)
+        return entry
+
+    def test_unanswered_submission_is_found_in_history_and_not_paid_twice(self):
+        self.server.history = [self.lose_first_submission()]
+        self.render(max_credits=1320)  # Only the second segment is left to pay for.
+        self.assertEqual(len(self.server.posts), 2)
+        self.assertIn("/generations/job-lost/status", self.server.seen_auth)
+
+    def test_doubtful_history_matches_are_left_to_the_user(self):
+        good = self.lose_first_submission()
+        doubtful = {
+            "two candidates": [good, {**good, "id": "job-other"}],
+            "older job": [{**good, "created_at": "2020-01-01T00:00:00Z"}],
+            "other prompt": [{**good, "input": {**good["input"], "prompt": "x"}}],
+            "other model": [{**good, "model": "seedance-2.5"}],
+            "no inputs": [{**good, "input": None}],
+            "not a list": {"oops": 1},
+        }
+        for name, history in doubtful.items():
+            self.server.history = history
+            with self.subTest(name), self.assertRaisesRegex(sequence.RenderError, "outcome unknown"):
+                self.render()
+        self.assertEqual(len(self.server.posts), 1)
 
     def test_rejected_submission_can_simply_be_run_again(self):
         self.server.post_code = 402

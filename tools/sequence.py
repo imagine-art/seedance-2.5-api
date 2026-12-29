@@ -19,6 +19,7 @@ submission in <out>/state.json so that running it again never pays for the same 
 from __future__ import annotations
 
 import argparse
+import calendar
 import contextlib
 import hashlib
 import http.client
@@ -225,7 +226,7 @@ def _call(path: str, key: str, body: dict = None) -> dict:
 
 def submit(body: dict, key: str, state: dict, out: Path, digest: str, path: str = "/video/generate") -> None:
     """POST once. The intent is saved first, so a lost response is never mistaken for 'not sent'."""
-    state["jobs"][digest] = {"status": "submitting"}
+    state["jobs"][digest] = {"status": "submitting", "at": time.time()}
     save_state(out, state)
     try:
         job_id = _call(path, key, body)["id"]
@@ -241,6 +242,50 @@ def submit(body: dict, key: str, state: dict, out: Path, digest: str, path: str 
         raise RenderError(_unknown(repr(error))) from error
     state["jobs"][digest] = {"status": "submitted", "id": job_id}
     save_state(out, state)
+
+
+def _created(entry: dict):
+    """Seconds since the epoch for a history entry's UTC `created_at`, or None."""
+    match = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?(Z|\+00:00)", str(entry.get("created_at")))
+    return calendar.timegm(time.strptime(match[1], "%Y-%m-%dT%H:%M:%S")) if match else None
+
+
+def _is_same_job(entry: dict, body: dict, sent_at: float) -> bool:
+    sent, got = body["input"], entry.get("input")
+    if entry.get("model") != body["model"] or not isinstance(got, dict):
+        return False
+    if any(got.get(name) != value for name, value in sent.items()):
+        return False
+    if any(got.get(name) for name in ("image_url", "end_image_url", "image_urls") if name not in sent):
+        return False  # Same words, different pictures.
+    created = _created(entry)
+    return created is not None and created >= sent_at - 300  # Allow for clock differences.
+
+
+def adopt(body: dict, key: str, state: dict, out: Path, digest: str) -> bool:
+    """Look for a submission that got no answer in the account's history. Reading it is free.
+
+    Adopts it only when exactly one unclaimed job matches. Anything else leaves the state alone,
+    so a doubtful case is still the user's decision and nothing is ever resubmitted from here.
+    """
+    sent_at = state["jobs"][digest].get("at")
+    if sent_at is None:
+        return False
+    try:
+        history = _call(f"/generations?limit=50&model={body['model']}", key)
+        claimed = {job.get("id") for job in state["jobs"].values()}
+        found = [e["id"] for e in history
+                 if _is_same_job(e, body, sent_at) and e.get("id") not in claimed
+                 and re.fullmatch(r"[A-Za-z0-9_-]+", str(e.get("id")))]
+    except (*_NETWORK, ValueError, KeyError, TypeError, AttributeError) as error:
+        print(f"could not read the generation history ({error})", file=sys.stderr)
+        return False
+    if len(found) != 1:
+        return False
+    state["jobs"][digest] = {"status": "submitted", "id": found[0]}
+    save_state(out, state)
+    print(f"found the unanswered submission in your history as {found[0]}; not sending it again", file=sys.stderr)
+    return True
 
 
 def _unknown(reason: str) -> str:
@@ -299,8 +344,9 @@ def render(bodies: list, catalog: dict, out: Path, key: str, max_credits: float,
         state = load_state(out)
         jobs = state["jobs"]
         digests = [segment_fingerprint(b, jobs) for b in bodies]
-        unknown = [d for d in digests if jobs.get(d, {}).get("status") == "submitting"]
-        if unknown and not retry_unknown:
+        unknown = {d: b for d, b in zip(digests, bodies) if jobs.get(d, {}).get("status") == "submitting"}
+        unresolved = [d for d, b in unknown.items() if not adopt(b, key, state, out, d)]
+        if unresolved and not retry_unknown:
             raise RenderError(_unknown("an earlier run stopped mid-submission"))
         to_pay = {d: b for d, b in zip(digests, bodies) if jobs.get(d, {}).get("status") not in ("submitted", "completed")}
         cost = total_credits(catalog, list(to_pay.values()))
@@ -379,6 +425,13 @@ def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: 
             source = digests.get(parent, spec["keyframes"][parent - 1]) if parent else None
             stable = {name: value for name, value in body["input"].items() if name != "image_urls"}
             digests[number] = fingerprint({"model": body["model"], "input": stable, "like": source})
+        for number, (body, parent) in wanted.items():
+            if jobs.get(digests[number], {}).get("status") == "submitting":
+                if parent:  # Match on the picture that was really sent.
+                    source = spec["keyframes"][parent - 1]
+                    url = source if isinstance(source, str) else jobs.get(digests[parent], {}).get("url")
+                    body = {**body, "input": {**body["input"], "image_urls": [url]}}
+                adopt(body, key, state, out, digests[number])
         statuses = {n: jobs.get(digests[n], {}).get("status") for n in wanted}
         if "submitting" in statuses.values() and not retry_unknown:
             raise RenderError(_unknown("an earlier run stopped mid-submission"))
