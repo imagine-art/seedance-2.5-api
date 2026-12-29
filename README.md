@@ -1,8 +1,8 @@
-<sub>Last updated 2026-12-12</sub>
+<sub>Last updated 2026-12-30</sub>
 
 # Seedance 2.5 API (Seedance-2.5 API, ByteDance Seedance 2.5)
 
-**TL;DR:** Seedance 2.5 is ByteDance's video model for multi-shot scenes. Through the ImagineArt API it turns one start image and a shot list into a 4 to 30 second clip at 480p, 720p or 1080p, with sound. It costs $0.195 per second at 720p ($0.975 for a 5 s clip), from $0.087 per second at 480p.
+**TL;DR:** Seedance 2.5 is ByteDance's video model for multi-shot scenes. Through the ImagineArt API it turns one start image and a shot list into a 4 to 30 second clip at 480p, 720p or 1080p, with sound. It costs $0.198 per second at 720p ($0.99 for a 5 s clip), from $0.09 per second at 480p.
 
 [![GitHub stars](https://img.shields.io/github/stars/imagine-art/seedance-2.5-api?style=flat&label=stars)](https://github.com/imagine-art/seedance-2.5-api) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE) [![Powered by ImagineArt](https://img.shields.io/badge/Powered_by-ImagineArt-111111)](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=badge)
 
@@ -14,14 +14,14 @@ If this page saved you time, a ⭐ helps other developers find it.
 
 ## Seedance 2.5 API price
 
-Checked 2026-12-12 on each provider's own model page, image-to-video, US dollars.
+Image-to-video, US dollars. ImagineArt prices are from its public `/v1/cost` list, checked 2026-12-30; the other providers were checked 2026-12-12 on their own model pages.
 
 | Clip | ImagineArt | fal | Replicate | Higgsfield | muapi |
 |---|---|---|---|---|---|
-| 5 s, 720p | **$0.975** | $2.37 | $1.16 | $1.32 | $1.70 |
-| 10 s, 1080p | **$4.83** | $11.64 | – | $6.52 | $8.50 |
+| 5 s, 720p | **$0.99** | $2.37 | $1.16 | $1.32 | $1.70 |
+| 10 s, 1080p | **$4.86** | $11.64 | – | $6.52 | $8.50 |
 
-Looking for the cheapest Seedance 2.5 API? At these list prices ImagineArt costs less than fal, Replicate, Higgsfield and muapi for every clip in the table. ImagineArt charges 29 credits per second at 480p ($0.087/s), 65 at 720p ($0.195/s) and 161 at 1080p ($0.483/s). Replicate does not offer 1080p; its 720p price is for requests without a video input. "–" means not listed. [Live Seedance 2.5 price](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=price).
+Looking for the cheapest Seedance 2.5 API? At these list prices ImagineArt costs less than fal, Replicate, Higgsfield and muapi for every clip in the table. ImagineArt charges 30 credits per second at 480p ($0.09/s), 66 at 720p ($0.198/s) and 162 at 1080p ($0.486/s). Replicate does not offer 1080p; its 720p price is for requests without a video input. "–" means not listed. [Live Seedance 2.5 price](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=price).
 
 ## Same prompt, 4 models
 
@@ -33,9 +33,9 @@ The same start frame and the same prompt, 5 seconds on each of four video models
 | Model | Repo | 5 s clip on ImagineArt | Watch |
 |---|---|---|---|
 | Magi 2 | [imagine-art/magi-2-api](https://github.com/imagine-art/magi-2-api) | being confirmed | [clip with sound](https://github.com/imagine-art/magi-2-api/blob/main/assets/clips/compare.mp4) |
-| Kling 4 | [imagine-art/kling-4-api](https://github.com/imagine-art/kling-4-api) | $0.465 (720p) | [clip with sound](https://github.com/imagine-art/kling-4-api/blob/main/assets/clips/compare.mp4) |
-| Seedance 2.5 | [imagine-art/seedance-2.5-api](https://github.com/imagine-art/seedance-2.5-api) (this page) | $0.975 (720p) | [clip with sound](https://github.com/imagine-art/seedance-2.5-api/blob/main/assets/clips/compare.mp4) |
-| MiniMax H3 | [imagine-art/minimax-h3-api](https://github.com/imagine-art/minimax-h3-api) | $0.165 (768p) | [clip with sound](https://github.com/imagine-art/minimax-h3-api/blob/main/assets/clips/compare.mp4) |
+| Kling 4 | [imagine-art/kling-4-api](https://github.com/imagine-art/kling-4-api) | $0.48 (720p) | [clip with sound](https://github.com/imagine-art/kling-4-api/blob/main/assets/clips/compare.mp4) |
+| Seedance 2.5 | [imagine-art/seedance-2.5-api](https://github.com/imagine-art/seedance-2.5-api) (this page) | $0.99 (720p) | [clip with sound](https://github.com/imagine-art/seedance-2.5-api/blob/main/assets/clips/compare.mp4) |
+| MiniMax H3 | [imagine-art/minimax-h3-api](https://github.com/imagine-art/minimax-h3-api) | $0.18 (768p) | [clip with sound](https://github.com/imagine-art/minimax-h3-api/blob/main/assets/clips/compare.mp4) |
 
 ```text
 He pours the tea slowly, steam rising through the sunlight, he sets the kettle down, looks out the window and gives a small smile. Locked-off camera. Sound: kettle pour, cup clink, birds outside, quiet room.
@@ -238,6 +238,8 @@ A sequence file lists `keyframes` (public image URLs; leave out the last one for
 | `prompt` | string | yes | 1 to 2,000 characters | `"Shot 1 (0-3s): …"` |
 | `duration` | integer | no | 4 to 30 seconds | `9` |
 | `resolution` | string | no | "480P", "720P" or "1080P" | `"720P"` |
+| `end_image_url` | string (URL) | no | public image URL for the last frame, up to 2,048 characters | `"https://…/end.jpg"` |
+| `aspect_ratio` | string | no | "adaptive" only | `"adaptive"` |
 
 Output is MP4 with an AAC stereo track. The frame follows the start image's aspect ratio. Live list: `GET https://api.imagine.art/v1/models/seedance-2.5-frames`.
 
@@ -254,7 +256,7 @@ Made a good Seedance 2.5 clip? [Share the prompt](https://github.com/imagine-art
 
 ## FAQ
 
-**What is the Seedance 2.5 API price?** 29 credits per second at 480p ($0.087/s), 65 at 720p ($0.195/s) and 161 at 1080p ($0.483/s). 1 credit is $0.003. Comparison with other providers: [price table](#seedance-25-api-price).
+**What is the Seedance 2.5 API price?** 30 credits per second at 480p ($0.09/s), 66 at 720p ($0.198/s) and 162 at 1080p ($0.486/s). 1 credit is $0.003. Comparison with other providers: [price table](#seedance-25-api-price).
 
 **Is there a free tier?** Plans and any free credits are listed on [platform.imagine.art](https://platform.imagine.art/?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=faq-free).
 
