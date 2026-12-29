@@ -16,6 +16,8 @@ Check here before proposing anything. Add rows; do not rewrite history.
 | C-008 | Check other models' prices | 2026-12-30 | Implemented (ef94f9f) | [report](CONTRIBUTION_REPORTS/C-008-comparison-prices.md) |
 | C-009 | Draft at a lower resolution | 2026-12-30 | Implemented (9914fac) | [report](CONTRIBUTION_REPORTS/C-009-draft-resolution.md) |
 | C-010 | Report a damaged state file | 2026-12-30 | Implemented (4d1f86a) | [report](CONTRIBUTION_REPORTS/C-010-damaged-state.md) |
+| C-011 | Price every segment with pending keyframes | 2026-12-30 | Implemented (16afb8f) | [report](CONTRIBUTION_REPORTS/C-011-pending-keyframe-price.md) |
+| C-012 | Uploads only from the sequence folder | 2026-12-30 | Implemented (d373e3a) | [report](CONTRIBUTION_REPORTS/C-012-keyframe-folder.md) |
 
 ## Rejected
 
