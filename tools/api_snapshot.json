@@ -1,0 +1,116 @@
+{
+  "models": {
+    "seedance-2.5": {
+      "aspect_ratio": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4",
+          "21:9",
+          "adaptive"
+        ]
+      },
+      "duration": {
+        "kind": "int",
+        "max": 30,
+        "min": 4,
+        "required": false
+      },
+      "prompt": {
+        "kind": "string",
+        "max_length": 2000,
+        "min_length": 1,
+        "required": true
+      },
+      "resolution": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "480P",
+          "720P",
+          "1080P"
+        ]
+      }
+    },
+    "seedance-2.5-frames": {
+      "aspect_ratio": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "adaptive"
+        ]
+      },
+      "duration": {
+        "kind": "int",
+        "max": 30,
+        "min": 4,
+        "required": false
+      },
+      "end_image_url": {
+        "kind": "url",
+        "max_length": 2048,
+        "required": false
+      },
+      "image_url": {
+        "kind": "url",
+        "max_length": 2048,
+        "required": true
+      },
+      "prompt": {
+        "kind": "string",
+        "max_length": 2000,
+        "min_length": 1,
+        "required": true
+      },
+      "resolution": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "480P",
+          "720P",
+          "1080P"
+        ]
+      }
+    }
+  },
+  "prices": {
+    "seedance-2.5": {
+      "base": 1,
+      "factors": {
+        "duration": {
+          "default": 5
+        },
+        "resolution": {
+          "default": "720P",
+          "values": {
+            "1080P": 162,
+            "480P": 30,
+            "720P": 66
+          }
+        }
+      },
+      "formula": "base * resolution * duration"
+    },
+    "seedance-2.5-frames": {
+      "base": 1,
+      "factors": {
+        "duration": {
+          "default": 5
+        },
+        "resolution": {
+          "default": "720P",
+          "values": {
+            "1080P": 162,
+            "480P": 30,
+            "720P": 66
+          }
+        }
+      },
+      "formula": "base * resolution * duration"
+    }
+  }
+}

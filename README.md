@@ -52,6 +52,7 @@ Real 35mm film still, eye-level medium shot, 40mm lens. An old man in his late 7
 
 - [Seedance 2.5 examples](#seedance-25-examples)
 - [Quickstart (60 seconds)](#quickstart-60-seconds)
+- [Plan a video before you pay](#plan-a-seedance-25-video-before-you-pay-for-it)
 - [Seedance 2.5 parameters](#seedance-25-parameters)
 - [Seedance 2.5 prompt tips](#seedance-25-prompt-tips)
 - [FAQ](#faq)
@@ -192,6 +193,24 @@ npx imagineart video "the rider leans into the turn as the sun breaks through" -
 
 claude mcp add --transport http --scope user ImagineArt https://mcp.imagine.art   # then ask Claude for a Seedance 2.5 video
 ```
+
+## Plan a Seedance 2.5 video before you pay for it
+
+The scripts in [`tools/`](./tools) use the Python standard library only. Planning needs no API key and spends no credits.
+
+### Shot list to request
+
+Write the shots and their lengths; the timestamps, total duration and prompt are built for you, checked against the model's limits and priced.
+
+```bash
+python tools/shotlist.py examples/shotlists/train.json > body.json
+# seedance-2.5-frames · 10s · 720P · 700 characters · 660 credits ($1.98)
+
+curl -s https://api.imagine.art/v1/video/generate \
+  -H "Authorization: Bearer $IMAGINE_API_KEY" -H "Content-Type: application/json" -d @body.json
+```
+
+A shot list is JSON: `shots` (each with `seconds`, `action` and optionally `framing`), plus optional `rule`, `sound`, `resolution` (default `"720P"`), `image_url`, `end_image_url` and `aspect_ratio`. Without `image_url` the request goes to `seedance-2.5` (text-to-video). Unknown keys are errors, so a typo cannot quietly change what you are billed for. See [the example](./examples/shotlists/train.json); its image URL is a placeholder, so replace it before sending. Add `--live` to check against today's limits and prices instead of [the saved copy](./tools/api_snapshot.json).
 
 ## Seedance 2.5 parameters
 
