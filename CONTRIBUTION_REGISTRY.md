@@ -15,6 +15,7 @@ Check here before proposing anything. Add rows; do not rewrite history.
 | C-007 | Recover unanswered submissions | 2026-12-30 | Implemented (1892e9d) | [report](CONTRIBUTION_REPORTS/C-007-history-recovery.md) |
 | C-008 | Check other models' prices | 2026-12-30 | Implemented (ef94f9f) | [report](CONTRIBUTION_REPORTS/C-008-comparison-prices.md) |
 | C-009 | Draft at a lower resolution | 2026-12-30 | Implemented (9914fac) | [report](CONTRIBUTION_REPORTS/C-009-draft-resolution.md) |
+| C-010 | Report a damaged state file | 2026-12-30 | Implemented (4d1f86a) | [report](CONTRIBUTION_REPORTS/C-010-damaged-state.md) |
 
 ## Rejected
 
@@ -30,7 +31,6 @@ Check here before proposing anything. Add rows; do not rewrite history.
 | ID | Idea | Priority | Status |
 |---|---|---|---|
 | P-001 | Verify paid paths against the real service | Critical | Blocked: needs the owner to run it |
-| P-002 | Clear error instead of a crash when `state.json` has the wrong shape | Correctness | Open |
 | P-003 | Drift check for other claims about sibling models (for example durations) | Low to medium | Open |
 | P-004 | Spending ledger: what one `--out` folder has been charged, from history credits | Medium | Open |
 | P-005 | Turn a "Share a prompt" issue into a shot-list file | Low | Open |
