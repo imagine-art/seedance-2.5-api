@@ -9,7 +9,7 @@ segments meet on the same picture. The last segment may be left open-ended.
     python tools/sequence.py render my-story.json --out out/story --max-credits 3000
     python tools/sequence.py stitch --out out/story
 
-A keyframe is an image URL, or {"prompt": "...", "like": N} to have it made (N, optional, edits
+A keyframe is an image URL, {"file": "photo.jpg"} to upload your own, or {"prompt": "...", "like": N} to have it made (N, optional, edits
 keyframe N so the same person and place carry over). `keyframes` makes those images and writes
 <out>/sequence.json with their URLs, so you can look at them before paying for video.
 
@@ -40,6 +40,8 @@ import shotlist
 _TOP = {"keyframes", "segments", "resolution", "rule", "sound", "aspect_ratio"}
 _PLACEHOLDER = "https://example.com/keyframe.png"
 _REFRESH_AFTER = 160 * 3600  # Signed output links last 166 hours.
+_ASSET_URL = "https://asset.imagine.art/processed/"  # Where the official SDK says uploads are served.
+_MAX_UPLOAD = 100 * 1024 * 1024
 _SEGMENT = {"shots", "rule", "sound"}
 _TRANSIENT = {429, 500, 502, 503, 504}
 _NETWORK = (OSError, http.client.HTTPException)
@@ -61,7 +63,7 @@ def compile_sequence(spec: dict, catalog: dict) -> list:
             f"(or {len(segments)} to leave the ending open)"
         )
     if any(isinstance(frame, dict) for frame in frames):
-        raise api.SpecError("some keyframes are still prompts; run 'keyframes' first, then use its sequence.json")
+        raise api.SpecError("some keyframes are still prompts or files; run 'keyframes' first, then use its sequence.json")
     bodies = []
     for index, segment in enumerate(segments):
         where = f"segment {index + 1}"
@@ -86,6 +88,9 @@ def keyframe_requests(spec: dict, catalog: dict) -> dict:
     frames = spec.get("keyframes")
     for number, frame in enumerate(frames if isinstance(frames, list) else [], 1):
         if not isinstance(frame, dict):
+            continue
+        if "file" in frame:
+            shotlist.check_keys(frame, {"file"}, f"keyframe {number}")
             continue
         where = f"keyframe {number}"
         shotlist.check_keys(frame, {"prompt", "like"}, where)
@@ -112,6 +117,37 @@ def with_placeholders(spec: dict) -> dict:
     if not isinstance(frames, list):
         return spec
     return {**spec, "keyframes": [_PLACEHOLDER if isinstance(f, dict) else f for f in frames]}
+
+
+def keyframe_files(spec: dict, folder: Path) -> dict:
+    """Read the local images named as keyframes. Returns {number: (bytes, content type)}."""
+    found = {}
+    frames = spec.get("keyframes")
+    for number, frame in enumerate(frames if isinstance(frames, list) else [], 1):
+        if not (isinstance(frame, dict) and "file" in frame):
+            continue
+        path = folder / str(frame["file"])
+        try:
+            if path.stat().st_size > _MAX_UPLOAD:
+                raise api.SpecError(f"keyframe {number}: {path} is over 100 MB")
+            data = path.read_bytes()
+        except OSError as error:
+            raise api.SpecError(f"keyframe {number}: cannot read {path}: {error.strerror}") from error
+        kind = image_type(data)
+        if not kind:  # A borrowed sequence file must not be able to upload anything but pictures.
+            raise api.SpecError(f"keyframe {number}: {path} is not a PNG, JPEG or WebP image")
+        found[number] = (data, kind)
+    return found
+
+
+def image_type(data: bytes):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 def fingerprint(body: dict) -> str:
@@ -299,11 +335,38 @@ def render(bodies: list, catalog: dict, out: Path, key: str, max_credits: float,
         return clips
 
 
+def upload(data: bytes, kind: str, key: str, timeout: float, interval: float) -> str:
+    """Upload one image through the files API and return its public URL once processed."""
+    try:
+        created = _call("/assets/files/uploads", key, {"content_type": kind, "content_length": len(data)})
+        target, file_id = created["upload_url"], created["id"]
+        allowed = ("https://", "http://") if api.base_url().startswith("http://") else ("https://",)
+        if not (isinstance(target, str) and target.startswith(allowed)
+                and isinstance(file_id, str) and re.fullmatch(r"[A-Za-z0-9_-]+", file_id)):
+            raise ValueError("unexpected upload response")
+        # The upload link is already signed: the API key is not sent to it.
+        put = urllib.request.Request(target, data=data, method="PUT", headers={"Content-Type": kind})
+        with urllib.request.urlopen(put, timeout=300):
+            pass
+        deadline = time.monotonic() + timeout
+        while True:
+            status = _call(f"/assets/files/{file_id}/status", key)["status"]
+            if status == "finished":
+                return _ASSET_URL + file_id
+            if status == "error" or time.monotonic() >= deadline:
+                raise RenderError(f"upload {file_id} was not processed (status: {status})")
+            time.sleep(interval)
+    except (*_NETWORK, ValueError, KeyError, TypeError) as error:
+        raise RenderError(f"upload failed ({error}); run again to retry") from error
+
+
 def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: float,
-                   timeout: float = 1800, interval: float = 5, retry_unknown: bool = False) -> Path:
+                   timeout: float = 1800, interval: float = 5, retry_unknown: bool = False,
+                   folder: Path = Path(".")) -> Path:
     """Generate the prompted keyframes and write a copy of the sequence that holds their URLs."""
     wanted = keyframe_requests(spec, catalog)
-    if not wanted:
+    files = keyframe_files(spec, folder)
+    if not wanted and not files:
         raise api.SpecError("every keyframe is already a URL; go straight to 'render'")
     compile_sequence(with_placeholders(spec), catalog)  # Do not pay for frames of an invalid sequence.
     out.mkdir(parents=True, exist_ok=True)
@@ -311,12 +374,12 @@ def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: 
         state = load_state(out)
         jobs = state["jobs"]
         # Identify an image by its prompt and parent, not the parent's signed URL, which can change.
-        digests = {}
+        digests = {n: "file-" + hashlib.sha256(data).hexdigest()[:16] for n, (data, _) in files.items()}
         for number, (body, parent) in wanted.items():
             source = digests.get(parent, spec["keyframes"][parent - 1]) if parent else None
             stable = {name: value for name, value in body["input"].items() if name != "image_urls"}
             digests[number] = fingerprint({"model": body["model"], "input": stable, "like": source})
-        statuses = {n: jobs.get(d, {}).get("status") for n, d in digests.items()}
+        statuses = {n: jobs.get(digests[n], {}).get("status") for n in wanted}
         if "submitting" in statuses.values() and not retry_unknown:
             raise RenderError(_unknown("an earlier run stopped mid-submission"))
         to_pay = {digests[n]: wanted[n][0] for n, s in statuses.items() if s not in ("submitted", "completed")}
@@ -326,6 +389,13 @@ def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: 
         print(f"{len(to_pay)} keyframe(s) to submit: {cost} credits ({api.usd(cost)})", file=sys.stderr)
 
         frames = list(spec["keyframes"])
+        for number, (data, kind) in files.items():  # Uploaded once per distinct picture.
+            digest = digests[number]
+            if digest not in jobs:
+                print(f"keyframe {number}: uploading", file=sys.stderr)
+                jobs[digest] = {"status": "completed", "url": upload(data, kind, key, timeout, interval)}
+                save_state(out, state)
+            frames[number - 1] = jobs[digest]["url"]
         for number, (body, parent) in wanted.items():
             digest = digests[number]
             job = jobs.get(digest, {})
@@ -454,7 +524,7 @@ def main(argv=None) -> int:
     run.add_argument("--timeout", type=_limit, default=1800, help="seconds to wait per segment")
     run.add_argument("--retry-unknown", action="store_true", help="resubmit a segment whose submission got no answer")
     run.add_argument("--no-stitch", action="store_true")
-    stills = commands.add_parser("keyframes", help="make the prompted keyframes (spends credits)")
+    stills = commands.add_parser("keyframes", help="upload local keyframes and make prompted ones (spends credits)")
     stills.add_argument("file")
     stills.add_argument("--out", required=True, type=Path)
     stills.add_argument("--max-credits", required=True, type=_limit, help="refuse to submit more than this")
@@ -476,12 +546,13 @@ def main(argv=None) -> int:
                 if not key:
                     raise RenderError("set IMAGINE_API_KEY (see .env.example)")
                 ready = make_keyframes(spec, catalog, args.out, key, args.max_credits, args.timeout,
-                                       retry_unknown=args.retry_unknown)
+                                       retry_unknown=args.retry_unknown, folder=Path(args.file).parent)
                 print(f"look at the images in {args.out}, then: python tools/sequence.py render {ready} "
                       f"--out {args.out} --max-credits N")
                 return 0
             stills = keyframe_requests(spec, catalog) if args.command == "plan" else {}
-            bodies = compile_sequence(with_placeholders(spec) if stills else spec, catalog)
+            files = keyframe_files(spec, Path(args.file).parent) if args.command == "plan" else {}
+            bodies = compile_sequence(with_placeholders(spec) if stills or files else spec, catalog)
             if args.command == "plan":
                 for number, body in enumerate(bodies, 1):
                     cost = total_credits(catalog, [body])

@@ -22,7 +22,7 @@ FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
 class Server:
     def __init__(self):
         self.posts, self.seen_auth, self.post_code, self.outcome = [], {}, 200, "completed"
-        self.signature = 0
+        self.signature, self.puts = 0, []
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -38,7 +38,16 @@ class Server:
                 self.end_headers()
                 self.wfile.write(raw)
 
+            def do_PUT(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                server.puts.append((body, self.headers.get("Authorization")))
+                self.reply(200, {})
+
             def do_POST(self):
+                if self.path == "/assets/files/uploads":
+                    self.rfile.read(int(self.headers["Content-Length"]))
+                    file_id = f"file-{len(server.puts) + 1}"
+                    return self.reply(200, {"data": {"id": file_id, "upload_url": f"{server.url}/put/{file_id}"}})
                 server.posts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
                 if server.post_code == 302:
                     return self.reply(302, {}, [("Location", server.url + "/elsewhere")])
@@ -46,6 +55,8 @@ class Server:
 
             def do_GET(self):
                 server.seen_auth[self.path] = self.headers.get("Authorization")
+                if self.path.startswith("/assets/files/"):
+                    return self.reply(200, {"data": {"status": "finished"}})
                 if self.path.startswith("/asset/"):
                     return self.reply(200, b"clip-bytes")
                 job = self.path.split("/")[-2]
@@ -125,6 +136,27 @@ class Render(unittest.TestCase):
         with self.assertRaisesRegex(api.SpecError, "earlier keyframe"):
             self.make_keyframes()
         self.assertEqual(self.server.posts, [])
+
+    def test_local_images_are_uploaded_once_without_sending_the_key(self):
+        self.out.parent.mkdir(exist_ok=True)
+        picture = b"\x89PNG\r\n\x1a\n" + b"pixels"
+        (self.out.parent / "a.png").write_bytes(picture)
+        self.spec["keyframes"][0] = {"file": "a.png"}
+        for _ in range(2):
+            ready = sequence.make_keyframes(self.spec, self.catalog, self.out, "secret", 0,
+                                            interval=0, folder=self.out.parent)
+        self.assertEqual(self.server.puts, [(picture, None)])
+        self.assertEqual(json.loads(ready.read_text())["keyframes"][0],
+                         "https://asset.imagine.art/processed/file-1")
+        self.assertEqual(self.server.posts, [])
+
+    def test_only_pictures_can_be_uploaded(self):
+        (self.out.parent / "secrets.png").write_text("IMAGINE_API_KEY=abc")
+        for name in ("secrets.png", "missing.png"):
+            self.spec["keyframes"][0] = {"file": name}
+            with self.subTest(name=name), self.assertRaises(api.SpecError):
+                sequence.make_keyframes(self.spec, self.catalog, self.out, "secret", 0, folder=self.out.parent)
+        self.assertEqual(self.server.puts, [])
 
     def test_render_needs_keyframe_urls(self):
         self.spec["keyframes"] = self.prompted
