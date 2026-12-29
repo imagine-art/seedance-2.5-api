@@ -17,6 +17,10 @@ SNAPSHOT_PATH = Path(__file__).with_name("api_snapshot.json")
 TEXT_MODEL = "seedance-2.5"
 FRAMES_MODEL = "seedance-2.5-frames"
 MODELS = (TEXT_MODEL, FRAMES_MODEL)
+IMAGE_MODEL = "imagineart-2.0"
+EDIT_MODEL = "imagineart-2.0-edit"
+PRICE_GROUPS = {TEXT_MODEL: "video/generate", FRAMES_MODEL: "video/generate",
+                IMAGE_MODEL: "image/generate", EDIT_MODEL: "image/generate"}
 USD_PER_CREDIT = 0.003  # From the README; the API itself quotes prices in credits only.
 _LIMITS = ("kind", "required", "values", "min", "max", "min_length", "max_length")
 
@@ -39,11 +43,11 @@ def fetch_live() -> dict:
     """Read today's limits and prices, in the same shape as the committed snapshot."""
     try:
         models = {}
-        for model in MODELS:
+        for model in PRICE_GROUPS:
             inputs = _public_get(f"/models/{model}")["inputs"]
             models[model] = {i["name"]: {k: i[k] for k in _LIMITS if i.get(k) is not None} for i in inputs}
-        prices = _public_get("/cost")["video/generate"]
-        return {"models": models, "prices": {m: prices[m] for m in MODELS}}
+        cost = _public_get("/cost")
+        return {"models": models, "prices": {m: cost[group][m] for m, group in PRICE_GROUPS.items()}}
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
         raise SpecError(f"could not read the live model catalog: {error!r}") from error
 
@@ -89,6 +93,8 @@ def validate(catalog: dict, model: str, values: dict) -> None:
 def credits(catalog: dict, model: str, values: dict) -> float:
     """Price one request. Refuses any formula it does not understand rather than guessing."""
     price = catalog["prices"].get(model)
+    if isinstance(price, dict) and "formula" not in price and "factors" not in price and "base" in price:
+        return price["base"]  # A flat price per generation, as the image models have.
     try:
         head, *names = [part.strip() for part in price["formula"].split("*")]
         if head != "base" or sorted(names) != sorted(price["factors"]):

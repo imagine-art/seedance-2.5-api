@@ -22,6 +22,7 @@ FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
 class Server:
     def __init__(self):
         self.posts, self.seen_auth, self.post_code, self.outcome = [], {}, 200, "completed"
+        self.signature = 0
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -48,7 +49,9 @@ class Server:
                 if self.path.startswith("/asset/"):
                     return self.reply(200, b"clip-bytes")
                 job = self.path.split("/")[-2]
-                self.reply(200, {"data": {"status": server.outcome, "videos": [{"url": f"{server.url}/asset/{job}"}]}})
+                server.signature += 1  # Signed URLs differ on every status check.
+                asset = [{"url": f"{server.url}/asset/{job}?sig={server.signature}"}]
+                self.reply(200, {"data": {"status": server.outcome, "videos": asset, "images": asset}})
 
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
@@ -63,6 +66,8 @@ class Render(unittest.TestCase):
     def setUp(self):
         self.catalog = api.load_snapshot()
         self.spec = json.loads((support.ROOT / "examples/sequences/day.json").read_text(encoding="utf-8"))
+        self.prompted = self.spec["keyframes"]
+        self.spec["keyframes"] = [f"https://example.com/{n}.jpg" for n in (1, 2, 3)]
         self.server = Server()
         self.addCleanup(self.server.close)
         environment = patch.dict(os.environ, {"IMAGINE_BASE_URL": self.server.url, "no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"})
@@ -78,6 +83,36 @@ class Render(unittest.TestCase):
     def render(self, max_credits=10_000, **options):
         bodies = sequence.compile_sequence(self.spec, self.catalog)
         return sequence.render(bodies, self.catalog, self.out, "secret", max_credits, interval=0, **options)
+
+    def make_keyframes(self, max_credits=1000):
+        return sequence.make_keyframes(self.spec, self.catalog, self.out, "secret", max_credits, interval=0)
+
+    def test_keyframes_are_made_once_and_edit_the_frame_they_name(self):
+        self.spec["keyframes"] = self.prompted
+        first = self.make_keyframes().read_text()
+        self.assertEqual(self.make_keyframes(max_credits=0).read_text(), first)
+        self.assertEqual([p["model"] for p in self.server.posts],
+                         ["imagineart-2.0", "imagineart-2.0-edit", "imagineart-2.0-edit"])
+        urls = json.loads(first)["keyframes"]
+        self.assertEqual(self.server.posts[1]["input"]["image_urls"], [urls[0]])
+        self.assertEqual(len(list(self.out.glob("keyframe-*.jpg"))), 3)
+        self.spec = json.loads(first)
+        self.render()
+        self.assertEqual(len(self.server.posts), 5)
+
+    def test_keyframe_budget_and_order_are_checked_first(self):
+        self.spec["keyframes"] = self.prompted
+        with self.assertRaisesRegex(sequence.RenderError, "above --max-credits"):
+            self.make_keyframes(max_credits=1)
+        self.spec["keyframes"][0]["like"] = 2
+        with self.assertRaisesRegex(api.SpecError, "earlier keyframe"):
+            self.make_keyframes()
+        self.assertEqual(self.server.posts, [])
+
+    def test_render_needs_keyframe_urls(self):
+        self.spec["keyframes"] = self.prompted
+        with self.assertRaisesRegex(api.SpecError, "run 'keyframes' first"):
+            sequence.compile_sequence(self.spec, self.catalog)
 
     def test_segments_share_their_boundary_keyframe(self):
         first, second = sequence.compile_sequence(self.spec, self.catalog)

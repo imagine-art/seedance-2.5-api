@@ -217,11 +217,13 @@ A shot list is JSON: `shots` (each with `seconds`, `action` and optionally `fram
 [`tools/sequence.py`](./tools/sequence.py) chains several generations through keyframes: segment N starts on keyframe N and ends on keyframe N+1 (`end_image_url`), so neighbouring clips meet on the same picture. Motion and sound can still change at a join.
 
 ```bash
-python tools/sequence.py plan examples/sequences/day.json                      # free: 40s, 2640 credits
-python tools/sequence.py render my-story.json --out out/story --max-credits 2640   # spends credits
+python tools/sequence.py plan examples/sequences/day.json                                       # free
+python tools/sequence.py keyframes examples/sequences/day.json --out out/day --max-credits 100  # spends credits
+# look at out/day/keyframe-*, then:
+python tools/sequence.py render out/day/sequence.json --out out/day --max-credits 2640          # spends credits
 ```
 
-A sequence file lists `keyframes` (public image URLs; leave out the last one for an open ending) and `segments`, each with its own `shots`; `rule`, `sound` and `resolution` are shared. The [example](./examples/sequences/day.json) has placeholder URLs. `render` needs `IMAGINE_API_KEY` and, to join the clips, `ffmpeg`.
+A sequence file lists `keyframes` (each a public image URL, or `{"prompt": …}` to have it made, with `"like": 1` to edit keyframe 1 and keep the same person and place; leave out the last one for an open ending) and `segments`, each with its own `shots`; `rule`, `sound` and `resolution` are shared. Keyframe links expire after 166 hours, so render within that. `keyframes` and `render` need `IMAGINE_API_KEY`; joining the clips needs `ffmpeg`. See the [example](./examples/sequences/day.json).
 
 - Every segment is validated and priced with live data before the first one is submitted, and nothing above `--max-credits` is sent.
 - `out/story/state.json` records each submission. Running the command again resumes, and editing one segment regenerates only that segment.

@@ -1,5 +1,59 @@
 {
   "models": {
+    "imagineart-2.0": {
+      "aspect_ratio": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "1:1",
+          "9:16",
+          "16:9",
+          "4:3",
+          "3:4",
+          "2:3",
+          "3:2",
+          "21:9",
+          "4:5",
+          "5:4"
+        ]
+      },
+      "prompt": {
+        "kind": "string",
+        "max_length": 2000,
+        "min_length": 1,
+        "required": true
+      }
+    },
+    "imagineart-2.0-edit": {
+      "aspect_ratio": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "auto",
+          "1:1",
+          "9:16",
+          "16:9",
+          "4:3",
+          "3:4",
+          "2:3",
+          "3:2",
+          "21:9",
+          "4:5",
+          "5:4"
+        ]
+      },
+      "image_urls": {
+        "kind": "url_list",
+        "max_length": 2048,
+        "required": true
+      },
+      "prompt": {
+        "kind": "string",
+        "max_length": 2000,
+        "min_length": 1,
+        "required": true
+      }
+    },
     "seedance-2.5": {
       "aspect_ratio": {
         "kind": "enum",
@@ -78,6 +132,12 @@
     }
   },
   "prices": {
+    "imagineart-2.0": {
+      "base": 15
+    },
+    "imagineart-2.0-edit": {
+      "base": 25
+    },
     "seedance-2.5": {
       "base": 1,
       "factors": {
