@@ -228,6 +228,10 @@ A sequence file lists `keyframes` (public image URLs; leave out the last one for
 - If a submission gets no answer, the job may exist and be billed. `render` stops and asks you to check before using `--retry-unknown`.
 - Clips are downloaded as they finish. `python tools/sequence.py stitch --out out/story` joins them again, offline.
 
+### Keeping this page accurate
+
+`python tools/check_drift.py` compares the prices, the parameter table and the examples with the saved catalog; add `--live` to compare the catalog with today's API. After an API change, `--update` refreshes the saved copy and lists what the README now gets wrong. CI runs the offline check on pull requests and the live one weekly. Run the tests with `python -m unittest discover -s tests`.
+
 ## Seedance 2.5 parameters
 
 `POST https://api.imagine.art/v1/video/generate` with `{"model": "seedance-2.5-frames", "input": {…}}`. Mode: image-to-video.
