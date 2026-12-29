@@ -24,9 +24,11 @@ See `NEXT_TASKS.md`.
 
 ## Blockers
 - No API key, so nothing paid has been run.
-- No scheduled runs: creating a daily task was blocked by the session's auto mode. Work resumes only when the owner asks.
 - Upstream issues cannot be read.
 - Commits are signed with the cloud environment's key, so GitHub shows "Unverified".
+
+## Schedule
+A daily task, "Seedance fork contributions", runs at 02:37 Asia/Karachi (first run 2026-12-31). It builds at most two contributions per run and turns itself off after three runs in a row with nothing worth building.
 
 ## History
 | When (PKT) | Done |
@@ -34,3 +36,4 @@ See `NEXT_TASKS.md`.
 | 2026-12-30 early | C-001 to C-006 on `feat/seedance-tooling` |
 | 2026-12-30 | C-007 to C-009 on the continuous branch; tracking files added |
 | 2026-12-30 | C-010; scheduled task blocked |
+| 2026-12-30 | Daily task approved by the owner and created |
