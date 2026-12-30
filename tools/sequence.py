@@ -347,6 +347,7 @@ def _delay(error: urllib.error.HTTPError, fallback: float) -> float:
 def wait(job_id: str, key: str, timeout: float, interval: float) -> dict:
     deadline, failures = time.monotonic() + timeout, 0
     while True:
+        asked = 0
         try:
             data = _call(f"/generations/{job_id}/status", key)
             if data["status"] in ("completed", "failed"):
@@ -356,13 +357,14 @@ def wait(job_id: str, key: str, timeout: float, interval: float) -> dict:
             if error.code not in _TRANSIENT:
                 raise RenderError(f"status check for {job_id} returned HTTP {error.code}") from error
             failures += 1
+            asked = _delay(error, 0)
         except (*_NETWORK, ValueError, KeyError, TypeError) as error:
             failures += 1
             if failures > 5:
                 raise RenderError(f"status checks for {job_id} keep failing: {error!r}") from error
         if failures > 5 or time.monotonic() >= deadline:
             raise RenderError(f"gave up waiting for {job_id}; run the same command again to resume")
-        time.sleep(interval * (1 + failures))
+        time.sleep(max(asked, interval * (1 + failures)))
 
 
 def download(url: str, target: Path) -> None:

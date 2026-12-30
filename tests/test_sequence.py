@@ -106,6 +106,9 @@ class Server:
                     return self.reply(200, {"data": {"status": "finished"}})
                 if self.path.startswith("/asset/"):
                     return self.reply(200, b"clip-bytes")
+                if server.status_replies:
+                    code, headers = server.status_replies.pop(0)
+                    return self.reply(code, {}, headers)
                 job = self.path.split("/")[-2]
                 server.signature += 1  # Signed URLs differ on every status check.
                 asset = [{"url": f"{server.url}/asset/{job}?sig={server.signature}"}]
@@ -388,6 +391,12 @@ class Render(unittest.TestCase):
         with self.assertRaises(sequence.RenderError):
             self.render()
         self.assertNotIn("/elsewhere", self.server.seen_auth)
+
+    def test_rate_limited_status_checks_wait_as_long_as_asked(self):
+        self.server.status_replies = [(429, [("Retry-After", "7")]), (503, [("Retry-After", "soon")])]
+        with patch.object(sequence.time, "sleep") as sleep:
+            sequence.wait("job-1", "secret", timeout=60, interval=1)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [7, 3])
 
     def test_timeout_resumes_the_same_job(self):
         self.server.outcome = "processing"
