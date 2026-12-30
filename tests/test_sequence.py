@@ -379,6 +379,26 @@ class Render(unittest.TestCase):
                 self.render()
         self.assertEqual(len(self.server.posts), 1)
 
+    def test_job_found_in_a_history_without_inputs_can_be_adopted(self):
+        self.server.post_code = 500
+        with self.assertRaises(sequence.RenderError):
+            self.render()
+        entry = {"id": "job-lost", "type": "video", "model": "seedance-2.5-frames", "status": "processing",
+                 "credits": 1320, "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        self.server.history = [entry]  # As documented: no inputs, so it cannot be matched automatically.
+        self.server.post_code = 200
+        printed = io.StringIO()
+        with contextlib.redirect_stderr(printed), self.assertRaisesRegex(sequence.RenderError, "--adopt"):
+            self.render()
+        self.assertIn("possibly the unanswered job: job-lost", printed.getvalue())
+        self.assertEqual(len(self.server.posts), 1)
+        with self.assertRaisesRegex(sequence.RenderError, "not a generation id"):
+            self.render(adopt_id="../x")
+        self.render(adopt_id="job-lost")
+        self.assertEqual(len(self.server.posts), 2)  # Only the second segment was still to be sent.
+        with self.assertRaisesRegex(sequence.RenderError, "found 0"):
+            self.render(adopt_id="job-lost")
+
     def test_rejected_submission_can_simply_be_run_again(self):
         self.server.post_code = 402
         with self.assertRaisesRegex(sequence.RenderError, "rejected with HTTP 402"):
