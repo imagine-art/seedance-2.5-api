@@ -59,6 +59,16 @@ class ShotList(unittest.TestCase):
                 shotlist.compile_shotlist({"shots": shots}, self.catalog)
 
 
+class Framing(unittest.TestCase):
+    def test_null_framing_adds_no_words_to_the_prompt(self):
+        prompt, _ = shotlist.build_prompt({"shots": [{"seconds": 5, "framing": None, "action": "x"}]})
+        self.assertEqual(prompt, "Shot 1 (0-5s): x.")
+
+    def test_framing_must_be_text(self):
+        with self.assertRaisesRegex(api.SpecError, "'framing' must be text"):
+            shotlist.build_prompt({"shots": [{"seconds": 5, "framing": ["wide"], "action": "x"}]})
+
+
 class Pricing(unittest.TestCase):
     def setUp(self):
         self.catalog = api.load_snapshot()

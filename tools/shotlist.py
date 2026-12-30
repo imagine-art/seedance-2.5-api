@@ -57,7 +57,12 @@ def build_prompt(spec: dict) -> tuple:
         seconds = shot.get("seconds")
         if not isinstance(seconds, int) or isinstance(seconds, bool) or seconds < 1:
             raise api.SpecError(f"{where}: 'seconds' must be a whole number of 1 or more")
-        framing = str(shot.get("framing", "")).strip()
+        framing = shot.get("framing", "")
+        if framing is None:
+            framing = ""
+        if not isinstance(framing, str):
+            raise api.SpecError(f"{where}: 'framing' must be text")
+        framing = framing.strip()
         label = f"Shot {number} ({clock}-{clock + seconds}s)" + (f" {framing}" if framing else "")
         parts.append(f"{label}: " + _sentence(shot.get("action"), f"{where}: 'action'"))
         clock += seconds
