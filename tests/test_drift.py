@@ -22,6 +22,10 @@ class Drift(unittest.TestCase):
         self.catalog["prices"]["seedance-2.5-frames"]["factors"]["resolution"]["values"]["720P"] += 1
         self.assertTrue(any("API says" in p for p in self.problems(self.readme)))
 
+    def test_other_models_in_the_comparison_are_checked(self):
+        found = self.problems(self.readme.replace("| $0.48 (720p) |", "| $0.465 (720p) |"))
+        self.assertEqual(found, ["README Kling 4 comparison price: says $0.465, API says $0.48"])
+
     def test_reworded_price_sentence_is_not_silently_skipped(self):
         found = self.problems(self.readme.replace("credits per second", "credits each second"))
         self.assertTrue(any("could not find the credit rates" in p for p in found))
