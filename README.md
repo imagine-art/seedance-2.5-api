@@ -1,8 +1,8 @@
-<sub>Last updated 2026-12-12</sub>
+<sub>Last updated 2026-12-30</sub>
 
 # Seedance 2.5 API (Seedance-2.5 API, ByteDance Seedance 2.5)
 
-**TL;DR:** Seedance 2.5 is ByteDance's video model for multi-shot scenes. Through the ImagineArt API it turns one start image and a shot list into a 4 to 30 second clip at 480p, 720p or 1080p, with sound. It costs $0.195 per second at 720p ($0.975 for a 5 s clip), from $0.087 per second at 480p.
+**TL;DR:** Seedance 2.5 is ByteDance's video model for multi-shot scenes. Through the ImagineArt API it turns one start image and a shot list into a 4 to 30 second clip at 480p, 720p or 1080p, with sound. It costs $0.198 per second at 720p ($0.99 for a 5 s clip), from $0.09 per second at 480p.
 
 [![GitHub stars](https://img.shields.io/github/stars/imagine-art/seedance-2.5-api?style=flat&label=stars)](https://github.com/imagine-art/seedance-2.5-api) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE) [![Powered by ImagineArt](https://img.shields.io/badge/Powered_by-ImagineArt-111111)](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=badge)
 
@@ -14,14 +14,14 @@ If this page saved you time, a ⭐ helps other developers find it.
 
 ## Seedance 2.5 API price
 
-Checked 2026-12-12 on each provider's own model page, image-to-video, US dollars.
+Image-to-video, US dollars. ImagineArt prices are from its public `/v1/cost` list, checked 2026-12-30; the other providers were checked 2026-12-12 on their own model pages.
 
 | Clip | ImagineArt | fal | Replicate | Higgsfield | muapi |
 |---|---|---|---|---|---|
-| 5 s, 720p | **$0.975** | $2.37 | $1.16 | $1.32 | $1.70 |
-| 10 s, 1080p | **$4.83** | $11.64 | – | $6.52 | $8.50 |
+| 5 s, 720p | **$0.99** | $2.37 | $1.16 | $1.32 | $1.70 |
+| 10 s, 1080p | **$4.86** | $11.64 | – | $6.52 | $8.50 |
 
-Looking for the cheapest Seedance 2.5 API? At these list prices ImagineArt costs less than fal, Replicate, Higgsfield and muapi for every clip in the table. ImagineArt charges 29 credits per second at 480p ($0.087/s), 65 at 720p ($0.195/s) and 161 at 1080p ($0.483/s). Replicate does not offer 1080p; its 720p price is for requests without a video input. "–" means not listed. [Live Seedance 2.5 price](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=price).
+Looking for the cheapest Seedance 2.5 API? At these list prices ImagineArt costs less than fal, Replicate, Higgsfield and muapi for every clip in the table. ImagineArt charges 30 credits per second at 480p ($0.09/s), 66 at 720p ($0.198/s) and 162 at 1080p ($0.486/s). Replicate does not offer 1080p; its 720p price is for requests without a video input. "–" means not listed. [Live Seedance 2.5 price](https://platform.imagine.art/models/bytedance/seedance-2.5?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=price).
 
 ## Same prompt, 4 models
 
@@ -33,9 +33,9 @@ The same start frame and the same prompt, 5 seconds on each of four video models
 | Model | Repo | 5 s clip on ImagineArt | Watch |
 |---|---|---|---|
 | Magi 2 | [imagine-art/magi-2-api](https://github.com/imagine-art/magi-2-api) | being confirmed | [clip with sound](https://github.com/imagine-art/magi-2-api/blob/main/assets/clips/compare.mp4) |
-| Kling 4 | [imagine-art/kling-4-api](https://github.com/imagine-art/kling-4-api) | $0.465 (720p) | [clip with sound](https://github.com/imagine-art/kling-4-api/blob/main/assets/clips/compare.mp4) |
-| Seedance 2.5 | [imagine-art/seedance-2.5-api](https://github.com/imagine-art/seedance-2.5-api) (this page) | $0.975 (720p) | [clip with sound](https://github.com/imagine-art/seedance-2.5-api/blob/main/assets/clips/compare.mp4) |
-| MiniMax H3 | [imagine-art/minimax-h3-api](https://github.com/imagine-art/minimax-h3-api) | $0.165 (768p) | [clip with sound](https://github.com/imagine-art/minimax-h3-api/blob/main/assets/clips/compare.mp4) |
+| Kling 4 | [imagine-art/kling-4-api](https://github.com/imagine-art/kling-4-api) | $0.48 (720p) | [clip with sound](https://github.com/imagine-art/kling-4-api/blob/main/assets/clips/compare.mp4) |
+| Seedance 2.5 | [imagine-art/seedance-2.5-api](https://github.com/imagine-art/seedance-2.5-api) (this page) | $0.99 (720p) | [clip with sound](https://github.com/imagine-art/seedance-2.5-api/blob/main/assets/clips/compare.mp4) |
+| MiniMax H3 | [imagine-art/minimax-h3-api](https://github.com/imagine-art/minimax-h3-api) | $0.18 (768p) | [clip with sound](https://github.com/imagine-art/minimax-h3-api/blob/main/assets/clips/compare.mp4) |
 
 ```text
 He pours the tea slowly, steam rising through the sunlight, he sets the kettle down, looks out the window and gives a small smile. Locked-off camera. Sound: kettle pour, cup clink, birds outside, quiet room.
@@ -52,6 +52,7 @@ Real 35mm film still, eye-level medium shot, 40mm lens. An old man in his late 7
 
 - [Seedance 2.5 examples](#seedance-25-examples)
 - [Quickstart (60 seconds)](#quickstart-60-seconds)
+- [Plan a video before you pay](#plan-a-seedance-25-video-before-you-pay-for-it)
 - [Seedance 2.5 parameters](#seedance-25-parameters)
 - [Seedance 2.5 prompt tips](#seedance-25-prompt-tips)
 - [FAQ](#faq)
@@ -193,6 +194,48 @@ npx imagineart video "the rider leans into the turn as the sun breaks through" -
 claude mcp add --transport http --scope user ImagineArt https://mcp.imagine.art   # then ask Claude for a Seedance 2.5 video
 ```
 
+## Plan a Seedance 2.5 video before you pay for it
+
+The scripts in [`tools/`](./tools) use the Python standard library only. Planning needs no API key and spends no credits.
+
+### Shot list to request
+
+Write the shots and their lengths; the timestamps, total duration and prompt are built for you, checked against the model's limits and priced.
+
+```bash
+python tools/shotlist.py examples/shotlists/train.json > body.json
+# seedance-2.5-frames · 10s · 720P · 700 characters · 660 credits ($1.98)
+
+curl -s https://api.imagine.art/v1/video/generate \
+  -H "Authorization: Bearer $IMAGINE_API_KEY" -H "Content-Type: application/json" -d @body.json
+```
+
+A shot list is JSON: `shots` (each with `seconds`, `action` and optionally `framing`), plus optional `rule`, `sound`, `resolution` (default `"720P"`), `image_url`, `end_image_url` and `aspect_ratio`. Without `image_url` the request goes to `seedance-2.5` (text-to-video). Unknown keys are errors, so a typo cannot quietly change what you are billed for. See [the example](./examples/shotlists/train.json); its image URL is a placeholder, so replace it before sending. Add `--live` to check against today's limits and prices instead of [the saved copy](./tools/api_snapshot.json).
+
+### Videos longer than 30 seconds
+
+[`tools/sequence.py`](./tools/sequence.py) chains several generations through keyframes: segment N starts on keyframe N and ends on keyframe N+1 (`end_image_url`), so neighbouring clips meet on the same picture. Motion and sound can still change at a join.
+
+```bash
+python tools/sequence.py plan examples/sequences/day.json                                       # free
+python tools/sequence.py keyframes examples/sequences/day.json --out out/day --max-credits 100  # spends credits
+# look at out/day/keyframe-*, then:
+python tools/sequence.py render out/day/sequence.json --out out/day --max-credits 2640          # spends credits
+```
+
+A sequence file lists `keyframes` (each a public image URL, `{"file": "photo.jpg"}` to upload a PNG, JPEG or WebP kept in the sequence file's folder or below it, or `{"prompt": …}` to have it made, with `"like": 1` to edit keyframe 1 and keep the same person and place; leave out the last one for an open ending) and `segments`, each with its own `shots`; `rule`, `sound` and `resolution` are shared. Generated keyframe links expire after 166 hours, or after one hour if your organization writes to its own private bucket; run `keyframes` again with the same `--out` for new ones, at no cost. `keyframes` and `render` need `IMAGINE_API_KEY`; joining the clips needs `ffmpeg`. See the [example](./examples/sequences/day.json).
+
+- `plan my.json --out out/story` also shows what is still to pay after a partial run or an edit, without a key and without submitting anything.
+- Add `--resolution 480P` to `plan` or `render` for a draft at under half the 720p price. A draft is a separate generation, so the final will not match it frame for frame.
+- Every segment is validated and priced with live data before the first one is submitted, and nothing above `--max-credits` is sent.
+- `out/story/state.json` records each submission. Running the command again resumes, and editing one segment regenerates only that segment.
+- If a submission gets no answer, the job may exist and be billed. The next run reads your generation history and lists the jobs that could be it. Run again with `--adopt ID` to resume one of them, or with `--retry-unknown` if none is yours. It resumes by itself only when the history shows inputs matching exactly one job, which the documented list does not.
+- Clips are downloaded as they finish. `python tools/sequence.py stitch --out out/story` joins them again, offline.
+
+### Keeping this page accurate
+
+`python tools/check_drift.py` compares the prices, the parameter table and the examples with the saved catalog; add `--live` to compare the catalog with today's API. After an API change, `--update` refreshes the saved copy and lists what the README now gets wrong. CI runs the offline check on pull requests and the live one weekly. Run the tests with `python -m unittest discover -s tests`.
+
 ## Seedance 2.5 parameters
 
 `POST https://api.imagine.art/v1/video/generate` with `{"model": "seedance-2.5-frames", "input": {…}}`. Mode: image-to-video.
@@ -203,6 +246,8 @@ claude mcp add --transport http --scope user ImagineArt https://mcp.imagine.art 
 | `prompt` | string | yes | 1 to 2,000 characters | `"Shot 1 (0-3s): …"` |
 | `duration` | integer | no | 4 to 30 seconds | `9` |
 | `resolution` | string | no | "480P", "720P" or "1080P" | `"720P"` |
+| `end_image_url` | string (URL) | no | public image URL for the last frame, up to 2,048 characters | `"https://…/end.jpg"` |
+| `aspect_ratio` | string | no | "adaptive" only | `"adaptive"` |
 
 Output is MP4 with an AAC stereo track. The frame follows the start image's aspect ratio. Live list: `GET https://api.imagine.art/v1/models/seedance-2.5-frames`.
 
@@ -219,7 +264,7 @@ Made a good Seedance 2.5 clip? [Share the prompt](https://github.com/imagine-art
 
 ## FAQ
 
-**What is the Seedance 2.5 API price?** 29 credits per second at 480p ($0.087/s), 65 at 720p ($0.195/s) and 161 at 1080p ($0.483/s). 1 credit is $0.003. Comparison with other providers: [price table](#seedance-25-api-price).
+**What is the Seedance 2.5 API price?** 30 credits per second at 480p ($0.09/s), 66 at 720p ($0.198/s) and 162 at 1080p ($0.486/s). 1 credit is $0.003. Comparison with other providers: [price table](#seedance-25-api-price).
 
 **Is there a free tier?** Plans and any free credits are listed on [platform.imagine.art](https://platform.imagine.art/?utm_source=github&utm_medium=repo&utm_campaign=seedance-2.5-api&utm_content=faq-free).
 

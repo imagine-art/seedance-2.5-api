@@ -1,0 +1,238 @@
+{
+  "models": {
+    "imagineart-2.0": {
+      "aspect_ratio": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "1:1",
+          "9:16",
+          "16:9",
+          "4:3",
+          "3:4",
+          "2:3",
+          "3:2",
+          "21:9",
+          "4:5",
+          "5:4"
+        ]
+      },
+      "prompt": {
+        "kind": "string",
+        "max_length": 2000,
+        "min_length": 1,
+        "required": true
+      }
+    },
+    "imagineart-2.0-edit": {
+      "aspect_ratio": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "auto",
+          "1:1",
+          "9:16",
+          "16:9",
+          "4:3",
+          "3:4",
+          "2:3",
+          "3:2",
+          "21:9",
+          "4:5",
+          "5:4"
+        ]
+      },
+      "image_urls": {
+        "kind": "url_list",
+        "max_length": 2048,
+        "required": true
+      },
+      "prompt": {
+        "kind": "string",
+        "max_length": 2000,
+        "min_length": 1,
+        "required": true
+      }
+    },
+    "seedance-2.5": {
+      "aspect_ratio": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4",
+          "21:9",
+          "adaptive"
+        ]
+      },
+      "duration": {
+        "kind": "int",
+        "max": 30,
+        "min": 4,
+        "required": false
+      },
+      "prompt": {
+        "kind": "string",
+        "max_length": 2000,
+        "min_length": 1,
+        "required": true
+      },
+      "resolution": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "480P",
+          "720P",
+          "1080P"
+        ]
+      }
+    },
+    "seedance-2.5-frames": {
+      "aspect_ratio": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "adaptive"
+        ]
+      },
+      "duration": {
+        "kind": "int",
+        "max": 30,
+        "min": 4,
+        "required": false
+      },
+      "end_image_url": {
+        "kind": "url",
+        "max_length": 2048,
+        "required": false
+      },
+      "image_url": {
+        "kind": "url",
+        "max_length": 2048,
+        "required": true
+      },
+      "prompt": {
+        "kind": "string",
+        "max_length": 2000,
+        "min_length": 1,
+        "required": true
+      },
+      "resolution": {
+        "kind": "enum",
+        "required": false,
+        "values": [
+          "480P",
+          "720P",
+          "1080P"
+        ]
+      }
+    }
+  },
+  "prices": {
+    "imagineart-2.0": {
+      "base": 15
+    },
+    "imagineart-2.0-edit": {
+      "base": 25
+    },
+    "kling-4.0-frames": {
+      "base": 1,
+      "factors": {
+        "duration": {
+          "default": "5",
+          "values": {
+            "10": 10,
+            "11": 11,
+            "12": 12,
+            "13": 13,
+            "14": 14,
+            "15": 15,
+            "16": 16,
+            "17": 17,
+            "18": 18,
+            "19": 19,
+            "20": 20,
+            "21": 21,
+            "22": 22,
+            "23": 23,
+            "24": 24,
+            "25": 25,
+            "26": 26,
+            "27": 27,
+            "28": 28,
+            "29": 29,
+            "3": 3,
+            "30": 30,
+            "4": 4,
+            "5": 5,
+            "6": 6,
+            "7": 7,
+            "8": 8,
+            "9": 9
+          }
+        },
+        "resolution": {
+          "default": "1080p",
+          "values": {
+            "1080p": 47,
+            "720p": 32
+          }
+        }
+      },
+      "formula": "base * resolution * duration"
+    },
+    "minimax-h3-frames": {
+      "base": 1,
+      "factors": {
+        "duration": {
+          "default": 6
+        },
+        "resolution": {
+          "default": "768P",
+          "values": {
+            "480P": 10,
+            "768P": 12
+          }
+        }
+      },
+      "formula": "base * resolution * duration"
+    },
+    "seedance-2.5": {
+      "base": 1,
+      "factors": {
+        "duration": {
+          "default": 5
+        },
+        "resolution": {
+          "default": "720P",
+          "values": {
+            "1080P": 162,
+            "480P": 30,
+            "720P": 66
+          }
+        }
+      },
+      "formula": "base * resolution * duration"
+    },
+    "seedance-2.5-frames": {
+      "base": 1,
+      "factors": {
+        "duration": {
+          "default": 5
+        },
+        "resolution": {
+          "default": "720P",
+          "values": {
+            "1080P": 162,
+            "480P": 30,
+            "720P": 66
+          }
+        }
+      },
+      "formula": "base * resolution * duration"
+    }
+  }
+}

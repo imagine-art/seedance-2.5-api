@@ -1,0 +1,23 @@
+{
+  "image_url": "https://example.com/start-frame.jpg",
+  "resolution": "720P",
+  "rule": "real 35mm film look, soft overcast daylight in a quiet train carriage, the same young man in the cream cardigan in every shot, plain glass of iced coffee with a straw, no text anywhere",
+  "shots": [
+    {
+      "seconds": 4,
+      "framing": "medium wide",
+      "action": "he types on the laptop, glances out the window at the countryside sliding past, picks up the glass and takes a slow sip through the straw"
+    },
+    {
+      "seconds": 3,
+      "framing": "close-up",
+      "action": "still sipping, he reads the screen and his eyebrows lift slightly"
+    },
+    {
+      "seconds": 3,
+      "framing": "medium",
+      "action": "he lowers the glass, smiles to himself, sets it down and keeps typing. Real hands, five fingers, the straw stays in the glass"
+    }
+  ],
+  "sound": "steady train rumble, keyboard clicks, ice clinking in the glass, no music, no dialogue"
+}
