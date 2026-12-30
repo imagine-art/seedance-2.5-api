@@ -178,6 +178,18 @@ class Render(unittest.TestCase):
         self.render(max_credits=0)
         self.assertEqual(len(self.server.posts), 5)
 
+    def test_hour_long_keyframe_links_are_renewed(self):
+        self.spec["keyframes"] = self.prompted
+        first = json.loads(self.make_keyframes().read_text())
+        state = json.loads((self.out / "state.json").read_text())
+        for job in state["jobs"].values():
+            job["at"] = time.time() - 3600
+        (self.out / "state.json").write_text(json.dumps(state))
+        renewed = json.loads(self.make_keyframes(max_credits=0).read_text())
+        for old, new in zip(first["keyframes"], renewed["keyframes"]):
+            self.assertNotEqual(old, new)
+        self.assertEqual(len(self.server.posts), 3)
+
     def test_unanswered_edited_keyframe_is_recovered(self):
         self.spec["keyframes"] = ["https://example.com/1.jpg", {"prompt": "dusk", "like": 1},
                                   "https://example.com/3.jpg"]
