@@ -232,6 +232,33 @@ class Render(unittest.TestCase):
         sequence.make_keyframes(self.spec, self.catalog, self.out, "secret", 0, interval=0, folder=folder)
         self.assertEqual(self.server.puts, [(picture, None)])
 
+    def still_to_pay(self, spec):
+        path = self.out.parent / "story.json"
+        path.write_text(json.dumps(spec))
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertEqual(sequence.main(["plan", str(path), "--out", str(self.out)]), 0)
+        return float(printed.getvalue().split("still to pay: ")[1].split()[0])
+
+    def test_plan_shows_what_is_still_to_pay(self):
+        self.spec["keyframes"] = self.prompted
+        original = json.loads(json.dumps(self.spec))
+        image = sum(api.credits(self.catalog, model, {}) for model in (api.IMAGE_MODEL, api.EDIT_MODEL, api.EDIT_MODEL))
+        clip = api.credits(self.catalog, api.FRAMES_MODEL, {"duration": 20, "resolution": "720P"})
+        self.assertEqual(self.still_to_pay(original), image + 2 * clip)
+        self.assertFalse(self.out.exists())
+        ready = json.loads(self.make_keyframes().read_text())
+        self.assertEqual(self.still_to_pay(original), 2 * clip)
+        self.spec = ready
+        self.render()
+        before = (self.out / "state.json").read_text()
+        self.assertEqual(self.still_to_pay(original), 0)
+        self.assertEqual(self.still_to_pay(ready), 0)
+        ready["segments"][1]["shots"][0]["action"] = "something new"
+        self.assertEqual(self.still_to_pay(ready), clip)
+        self.assertEqual((self.out / "state.json").read_text(), before)
+        self.assertEqual(len(self.server.posts), 5)
+
     def test_render_needs_keyframe_urls(self):
         self.spec["keyframes"] = self.prompted
         with self.assertRaisesRegex(api.SpecError, "run 'keyframes' first"):
