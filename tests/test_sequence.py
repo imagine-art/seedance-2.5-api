@@ -65,6 +65,7 @@ class Server:
     def __init__(self):
         self.posts, self.seen_auth, self.post_code, self.outcome = [], {}, 200, "completed"
         self.signature, self.puts, self.history = 0, [], []
+        self.upload_replies, self.status_replies = [], []  # Served before the normal reply: (code, headers).
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -100,6 +101,8 @@ class Server:
                 if self.path.startswith("/generations?"):
                     return self.reply(200, {"data": server.history})
                 if self.path.startswith("/assets/files/"):
+                    if server.upload_replies:
+                        return self.reply(server.upload_replies.pop(0), {})
                     return self.reply(200, {"data": {"status": "finished"}})
                 if self.path.startswith("/asset/"):
                     return self.reply(200, b"clip-bytes")
@@ -206,6 +209,23 @@ class Render(unittest.TestCase):
         self.assertEqual(json.loads(ready.read_text())["keyframes"][0],
                          "https://asset.imagine.art/processed/file-1")
         self.assertEqual(self.server.posts, [])
+
+    def upload_one(self, **options):
+        self.out.parent.mkdir(exist_ok=True)
+        (self.out.parent / "a.png").write_bytes(b"\x89PNG\r\n\x1a\npixels")
+        self.spec["keyframes"][0] = {"file": "a.png"}
+        return sequence.make_keyframes(self.spec, self.catalog, self.out, "secret", 0,
+                                       interval=0, folder=self.out.parent, **options)
+
+    def test_upload_waits_through_the_documented_still_processing_error(self):
+        self.server.upload_replies = [500, 429, 503]  # The API answers 500 while a file is processing.
+        self.upload_one()
+        self.assertEqual((len(self.server.puts), self.server.upload_replies), (1, []))
+
+    def test_upload_stops_on_an_error_that_waiting_cannot_fix(self):
+        self.server.upload_replies = [404]
+        with self.assertRaisesRegex(sequence.RenderError, "upload failed"):
+            self.upload_one()
 
     def test_only_pictures_can_be_uploaded(self):
         (self.out.parent / "secrets.png").write_text("IMAGINE_API_KEY=abc")
