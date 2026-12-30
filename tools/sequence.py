@@ -335,6 +335,15 @@ def _unknown(reason: str) -> str:
     )
 
 
+def _delay(error: urllib.error.HTTPError, fallback: float) -> float:
+    """Seconds to wait after an error: what Retry-After asks (up to 2 minutes), else the fallback."""
+    try:
+        asked = float(error.headers.get("Retry-After"))
+    except (TypeError, ValueError):
+        return fallback
+    return max(fallback, min(asked, 120)) if asked >= 0 else fallback
+
+
 def wait(job_id: str, key: str, timeout: float, interval: float) -> dict:
     deadline, failures = time.monotonic() + timeout, 0
     while True:
@@ -435,8 +444,18 @@ def upload(data: bytes, kind: str, key: str, timeout: float, interval: float) ->
         with urllib.request.urlopen(put, timeout=300):
             pass
         deadline = time.monotonic() + timeout
+        errors_until = None
         while True:
-            status = _call(f"/assets/files/{file_id}/status", key)["status"]
+            try:
+                status = _call(f"/assets/files/{file_id}/status", key)["status"]
+                errors_until = None
+            except urllib.error.HTTPError as error:
+                # The API documents 500 as "still processing, keep checking, for up to a minute".
+                errors_until = errors_until or time.monotonic() + 60
+                if error.code not in _TRANSIENT or time.monotonic() >= min(deadline, errors_until):
+                    raise
+                time.sleep(_delay(error, interval))
+                continue
             if status == "finished":
                 return _ASSET_URL + file_id
             if status == "error" or time.monotonic() >= deadline:
