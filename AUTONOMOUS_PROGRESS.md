@@ -1,13 +1,12 @@
 # Autonomous progress
 
 ## Current status
-- Working branch: `zakaryaahm3d/continuous-innovations-5`, started from `-4` (7f480cf).
-- **Do not add to** `-4` (`refs/pull/13/head`), `-2` (`pull/11`), `zakaryaahm3d/continuous-innovations` (`pull/10`) or `feat/seedance-tooling` (`pull/9`). Check the refs again before every push, as a separate step.
-- `pull/9` (1ba3a61) holds C-001 to C-014 without tracking files. On 2026-12-30 the owner asked for C-013 and C-014 to be added to it (dc27e07, 1ba3a61); that approval covered that push only.
+- Working branch: `zakaryaahm3d/continuous-innovations-6`, started from `-5` (36ce94a).
+- **Do not add to** `-5` (`refs/pull/14/head`), `-4` (`pull/13`), `-2` (`pull/11`), `zakaryaahm3d/continuous-innovations` (`pull/10`) or `feat/seedance-tooling` (`pull/9`). Check the refs again before every push, as a separate step.
+- `pull/9` (2e551e0) holds C-001 to C-018 without tracking files. The owner approved two pushes to it on 2026-12-30; each approval covered that push only.
 - For new contributions, branch from `pull/9` and carry the tracking files over, so fix commits apply to it directly.
-- C-015 to C-018 (0772a57 to 96f90ff) are on `-5` only, not on `pull/9`; they cherry-pick onto it cleanly.
-- Last full run: 56 tests passed; `check_drift.py --live` in step.
 - The public API reference is at https://platform.imagine.art/docs/llms.txt: check assumptions against it.
+- Last full run: 56 tests passed; `check_drift.py --live` in step.
 - Empty runs in a row: 0 (the schedule turns off at 3).
 
 ## How to resume
@@ -47,3 +46,4 @@ A daily task, "Seedance fork contributions", runs at 02:37 Asia/Karachi (first r
 | 2026-12-30 | Owner asked for more: C-013 and C-014 on `-4` |
 | 2026-12-30 | C-013 and C-014 added to `pull/9` at the owner's request |
 | 2026-12-30 | Checked paid paths against the API reference without a key: C-015 to C-018 |
+| 2026-12-30 | C-015 to C-018 added to `pull/9` at the owner's request |
