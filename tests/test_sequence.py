@@ -372,6 +372,14 @@ class Render(unittest.TestCase):
 
 
 @unittest.skipUnless(FFMPEG, "ffmpeg not installed")
+class Wait(unittest.TestCase):
+    def test_unreadable_status_replies_stop_after_six(self):
+        with patch.object(sequence, "_call", return_value={}) as call, patch.object(sequence.time, "sleep"):
+            with self.assertRaisesRegex(sequence.RenderError, "keep failing"):
+                sequence.wait("job", "key", timeout=1, interval=0)
+        self.assertEqual(call.call_count, 6)
+
+
 class Stitch(unittest.TestCase):
     def clip(self, path, size, audio=True):
         command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc=size={size}:rate=24:duration=2"]

@@ -324,9 +324,9 @@ def wait(job_id: str, key: str, timeout: float, interval: float) -> dict:
     while True:
         try:
             data = _call(f"/generations/{job_id}/status", key)
-            failures = 0
             if data["status"] in ("completed", "failed"):
                 return data
+            failures = 0  # Only a readable status ends a run of failures.
         except urllib.error.HTTPError as error:
             if error.code not in _TRANSIENT:
                 raise RenderError(f"status check for {job_id} returned HTTP {error.code}") from error
