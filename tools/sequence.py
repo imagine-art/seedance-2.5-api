@@ -5,6 +5,7 @@ Segment N starts on keyframe N and ends on keyframe N+1 (`end_image_url`), so ne
 segments meet on the same picture. The last segment may be left open-ended.
 
     python tools/sequence.py plan      examples/sequences/day.json
+    python tools/sequence.py plan      my-story.json --out out/story    # and what is still to pay
     python tools/sequence.py keyframes examples/sequences/day.json --out out/day --max-credits 100
     python tools/sequence.py render my-story.json --out out/story --max-credits 3000
     python tools/sequence.py stitch --out out/story
@@ -183,6 +184,21 @@ def segment_fingerprint(body: dict, jobs: dict) -> str:
 
 def total_credits(catalog: dict, bodies: list) -> float:
     return sum(api.credits(catalog, b["model"], b["input"]) for b in bodies)
+
+
+def still_to_pay(spec: dict, catalog: dict, stills: dict, digests: dict, out: Path) -> tuple:
+    """(credits the next runs would spend, submissions with no answer) for work recorded in `out`. Reads only."""
+    jobs = load_state(out)["jobs"]
+    known = with_placeholders(spec, digests)
+    for number, digest in digests.items():  # A picture already made or uploaded has its real URL.
+        url = jobs.get(digest, {}).get("url")
+        if url:
+            known["keyframes"][number - 1] = url
+    wanted = {digests[number]: body for number, (body, _) in stills.items()}
+    wanted.update({segment_fingerprint(body, jobs): body for body in compile_sequence(known, catalog)})
+    statuses = {digest: jobs.get(digest, {}).get("status") for digest in wanted}
+    due = [body for digest, body in wanted.items() if statuses[digest] not in ("submitted", "completed")]
+    return total_credits(catalog, due), list(statuses.values()).count("submitting")
 
 
 # --- state -----------------------------------------------------------------------------------
@@ -589,6 +605,7 @@ def main(argv=None) -> int:
     plan = commands.add_parser("plan", help="validate and price, offline and free")
     plan.add_argument("file")
     plan.add_argument("--live", action="store_true", help="use today's limits and prices")
+    plan.add_argument("--out", type=Path, help="also show what is still to pay for the work recorded in this folder")
     run = commands.add_parser("render", help="generate, download and stitch (spends credits)")
     run.add_argument("file")
     for command in (plan, run):
@@ -643,6 +660,13 @@ def main(argv=None) -> int:
                     print(f"keyframes to make: {len(images)}, {extra} credits ({api.usd(extra)})")
                     cost += extra
                 print(f"total: {seconds}s, {cost} credits ({api.usd(cost)})")
+                if args.out:
+                    due, unknown = still_to_pay(spec, catalog, stills, digests, args.out)
+                    if not (args.out / "state.json").exists():
+                        print(f"nothing is recorded in {args.out} yet")
+                    print(f"still to pay: {due} credits ({api.usd(due)})")
+                    if unknown:
+                        print(f"includes {unknown} submission(s) that got no answer and may already be billed")
                 return 0
             key = os.environ.get("IMAGINE_API_KEY")
             if not key:

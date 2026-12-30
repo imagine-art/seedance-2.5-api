@@ -225,6 +225,7 @@ python tools/sequence.py render out/day/sequence.json --out out/day --max-credit
 
 A sequence file lists `keyframes` (each a public image URL, `{"file": "photo.jpg"}` to upload a PNG, JPEG or WebP kept in the sequence file's folder or below it, or `{"prompt": …}` to have it made, with `"like": 1` to edit keyframe 1 and keep the same person and place; leave out the last one for an open ending) and `segments`, each with its own `shots`; `rule`, `sound` and `resolution` are shared. Generated keyframe links expire after 166 hours; run `keyframes` again with the same `--out` for new ones, at no cost. `keyframes` and `render` need `IMAGINE_API_KEY`; joining the clips needs `ffmpeg`. See the [example](./examples/sequences/day.json).
 
+- `plan my.json --out out/story` also shows what is still to pay after a partial run or an edit, without a key and without submitting anything.
 - Add `--resolution 480P` to `plan` or `render` for a draft at under half the 720p price. A draft is a separate generation, so the final will not match it frame for frame.
 - Every segment is validated and priced with live data before the first one is submitted, and nothing above `--max-credits` is sent.
 - `out/story/state.json` records each submission. Running the command again resumes, and editing one segment regenerates only that segment.
