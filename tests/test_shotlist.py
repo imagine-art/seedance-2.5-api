@@ -1,7 +1,12 @@
 """Offline tests for the shot-list compiler and the shared request checks."""
 import json
+import os
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 import support
 import seedance_api as api
@@ -67,6 +72,19 @@ class Framing(unittest.TestCase):
     def test_framing_must_be_text(self):
         with self.assertRaisesRegex(api.SpecError, "'framing' must be text"):
             shotlist.build_prompt({"shots": [{"seconds": 5, "framing": ["wide"], "action": "x"}]})
+
+
+class CommandLine(unittest.TestCase):
+    def test_body_is_valid_utf8_under_a_legacy_code_page(self):
+        """As when Windows redirects the output to body.json. The file starts with a BOM, as some editors save it."""
+        said = 'she says "caf\u00e9, \u3053\u3093"'
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "shots.json"
+            path.write_text(json.dumps({"shots": [{"seconds": 5, "action": said}]}), encoding="utf-8-sig")
+            run = subprocess.run([sys.executable, str(ROOT / "tools/shotlist.py"), str(path)], capture_output=True,
+                                 env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn(said, json.loads(run.stdout.decode("utf-8"))["input"]["prompt"])
 
 
 class Pricing(unittest.TestCase):
