@@ -21,6 +21,10 @@ Check here before proposing anything. Add rows; do not rewrite history.
 | - | Null `framing` in a prompt; endless unreadable status replies | 2026-12-30 | In `pull/9` (033621f, 0f8ead7), not from these runs | no report |
 | C-013 | Valid request body on any console encoding | 2026-12-30 | Implemented (228dab2) | [report](CONTRIBUTION_REPORTS/C-013-portable-body.md) |
 | C-014 | Show what is still to pay | 2026-12-30 | Implemented (3d29a02) | [report](CONTRIBUTION_REPORTS/C-014-still-to-pay.md) |
+| C-015 | Keep checking an upload that is still processing | 2026-12-30 | Implemented (0772a57) | [report](CONTRIBUTION_REPORTS/C-015-upload-processing.md) |
+| C-016 | Honour Retry-After while waiting | 2026-12-30 | Implemented (22e26c7) | [report](CONTRIBUTION_REPORTS/C-016-retry-after.md) |
+| C-017 | Resume an unanswered submission by id | 2026-12-30 | Implemented (03b6507) | [report](CONTRIBUTION_REPORTS/C-017-adopt-by-id.md) |
+| C-018 | Renew signed keyframe links | 2026-12-30 | Implemented (96f90ff) | [report](CONTRIBUTION_REPORTS/C-018-hour-long-links.md) |
 
 ## Rejected
 
