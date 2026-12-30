@@ -572,6 +572,8 @@ def main(argv=None) -> int:
     plan.add_argument("--live", action="store_true", help="use today's limits and prices")
     run = commands.add_parser("render", help="generate, download and stitch (spends credits)")
     run.add_argument("file")
+    for command in (plan, run):
+        command.add_argument("--resolution", help="override the file's resolution, e.g. 480P for a cheap draft")
     run.add_argument("--out", required=True, type=Path)
     run.add_argument("--max-credits", required=True, type=_limit, help="refuse to submit more than this")
     run.add_argument("--timeout", type=_limit, default=1800, help="seconds to wait per segment")
@@ -594,6 +596,8 @@ def main(argv=None) -> int:
             live = args.command != "plan" or args.live
             catalog = api.fetch_live() if live else api.load_snapshot()
             spec = shotlist.read_json(args.file)
+            if getattr(args, "resolution", None):
+                spec["resolution"] = args.resolution
             if args.command == "keyframes":
                 key = os.environ.get("IMAGINE_API_KEY")
                 if not key:

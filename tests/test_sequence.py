@@ -20,6 +20,22 @@ import sequence
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
 
 
+class Plan(unittest.TestCase):
+    def plan(self, *extra):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed):
+            code = sequence.main(["plan", str(support.ROOT / "examples/sequences/day.json"), *extra])
+        return code, printed.getvalue()
+
+    def test_resolution_can_be_overridden_for_a_draft(self):
+        rates = api.load_snapshot()["prices"]["seedance-2.5-frames"]["factors"]["resolution"]["values"]
+        for resolution in ("480P", "720P"):
+            code, text = self.plan("--resolution", resolution)
+            self.assertEqual(code, 0)
+            self.assertIn(f"segment 1: 20s, {20 * rates[resolution]} credits", text)
+        self.assertEqual(self.plan("--resolution", "4K")[0], 1)
+
+
 class Server:
     def __init__(self):
         self.posts, self.seen_auth, self.post_code, self.outcome = [], {}, 200, "completed"
