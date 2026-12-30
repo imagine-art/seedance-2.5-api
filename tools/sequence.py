@@ -302,6 +302,35 @@ def _is_same_job(entry: dict, body: dict, sent_at: float) -> bool:
     return created is not None and created >= sent_at - 300  # Allow for clock differences.
 
 
+def _show_candidates(history: list, body: dict, sent_at: float, claimed: set) -> None:
+    """List jobs that could be the unanswered one, for the user to pick with --adopt."""
+    for entry in history:
+        created = _created(entry)
+        if (entry.get("model") == body["model"] and entry.get("id") not in claimed
+                and created is not None and created >= sent_at - 300):
+            print(f"possibly the unanswered job: {entry.get('id')} (created {entry.get('created_at')}, "
+                  f"{entry.get('status')}, {entry.get('credits')} credits)", file=sys.stderr)
+
+
+def adopt_by_id(job_id: str, pending: dict, key: str, state: dict, out: Path) -> None:
+    """Record a job the user found in their history as the one unanswered submission. Reading it is free."""
+    if len(pending) != 1:
+        raise RenderError(f"--adopt needs exactly one unanswered submission here, found {len(pending)}")
+    (digest, body), = pending.items()
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", job_id):
+        raise RenderError(f"{job_id!r} is not a generation id")
+    if job_id in {job.get("id") for job in state["jobs"].values()}:
+        raise RenderError(f"{job_id} already belongs to other work in {out}")
+    try:
+        model = _call(f"/generations/{job_id}/status", key).get("model")
+    except (*_NETWORK, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise RenderError(f"could not check {job_id} ({error}); nothing was changed") from error
+    if model not in (None, body["model"]):
+        raise RenderError(f"{job_id} was made with {model}, not {body['model']}")
+    state["jobs"][digest] = {"status": "submitted", "id": job_id}
+    save_state(out, state)
+
+
 def adopt(body: dict, key: str, state: dict, out: Path, digest: str) -> bool:
     """Look for a submission that got no answer in the account's history. Reading it is free.
 
@@ -320,7 +349,8 @@ def adopt(body: dict, key: str, state: dict, out: Path, digest: str) -> bool:
     except (*_NETWORK, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"could not read the generation history ({error})", file=sys.stderr)
         return False
-    if len(found) != 1:
+    if len(found) != 1:  # The documented history list has no inputs, so this is the usual case.
+        _show_candidates([e for e in history if isinstance(e, dict)], body, sent_at, claimed)
         return False
     state["jobs"][digest] = {"status": "submitted", "id": found[0]}
     save_state(out, state)
@@ -331,7 +361,7 @@ def adopt(body: dict, key: str, state: dict, out: Path, digest: str) -> bool:
 def _unknown(reason: str) -> str:
     return (
         f"submission outcome unknown ({reason}). The job may exist and be billed. Check your ImagineArt "
-        "history; if it is not there, run again with --retry-unknown"
+        "history. If it is there, run again with --adopt ID; if it is not, with --retry-unknown"
     )
 
 
@@ -388,7 +418,7 @@ def download(url: str, target: Path) -> None:
 
 
 def render(bodies: list, catalog: dict, out: Path, key: str, max_credits: float,
-           timeout: float = 1800, interval: float = 5, retry_unknown: bool = False) -> list:
+           timeout: float = 1800, interval: float = 5, retry_unknown: bool = False, adopt_id: str = None) -> list:
     """Submit what is missing, wait, download. Returns the clip paths in order."""
     out.mkdir(parents=True, exist_ok=True)
     with locked(out):
@@ -397,7 +427,9 @@ def render(bodies: list, catalog: dict, out: Path, key: str, max_credits: float,
         digests = [segment_fingerprint(b, jobs) for b in bodies]
         unknown = {d: b for d, b in zip(digests, bodies) if jobs.get(d, {}).get("status") == "submitting"}
         unresolved = [d for d, b in unknown.items() if not adopt(b, key, state, out, d)]
-        if unresolved and not retry_unknown:
+        if adopt_id:
+            adopt_by_id(adopt_id, {d: unknown[d] for d in unresolved}, key, state, out)
+        elif unresolved and not retry_unknown:
             raise RenderError(_unknown("an earlier run stopped mid-submission"))
         to_pay = {d: b for d, b in zip(digests, bodies) if jobs.get(d, {}).get("status") not in ("submitted", "completed")}
         cost = total_credits(catalog, list(to_pay.values()))
@@ -469,7 +501,7 @@ def upload(data: bytes, kind: str, key: str, timeout: float, interval: float) ->
 
 def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: float,
                    timeout: float = 1800, interval: float = 5, retry_unknown: bool = False,
-                   folder: Path = Path(".")) -> Path:
+                   folder: Path = Path("."), adopt_id: str = None) -> Path:
     """Generate the prompted keyframes and write a copy of the sequence that holds their URLs."""
     wanted = keyframe_requests(spec, catalog)
     files = keyframe_files(spec, folder)
@@ -481,13 +513,17 @@ def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: 
     with locked(out):
         state = load_state(out)
         jobs = state["jobs"]
+        unanswered = {}
         for number, (body, parent) in wanted.items():
             if jobs.get(digests[number], {}).get("status") == "submitting":
                 if parent:  # Match on the picture that was really sent.
                     source = spec["keyframes"][parent - 1]
                     url = source if isinstance(source, str) else jobs.get(digests[parent], {}).get("url")
                     body = {**body, "input": {**body["input"], "image_urls": [url]}}
-                adopt(body, key, state, out, digests[number])
+                if not adopt(body, key, state, out, digests[number]):
+                    unanswered[digests[number]] = body
+        if adopt_id:
+            adopt_by_id(adopt_id, unanswered, key, state, out)
         statuses = {n: jobs.get(digests[n], {}).get("status") for n in wanted}
         if "submitting" in statuses.values() and not retry_unknown:
             raise RenderError(_unknown("an earlier run stopped mid-submission"))
@@ -635,6 +671,7 @@ def main(argv=None) -> int:
     run.add_argument("--max-credits", required=True, type=_limit, help="refuse to submit more than this")
     run.add_argument("--timeout", type=_limit, default=1800, help="seconds to wait per segment")
     run.add_argument("--retry-unknown", action="store_true", help="resubmit a segment whose submission got no answer")
+    run.add_argument("--adopt", metavar="ID", help="resume an unanswered submission you found in your history")
     run.add_argument("--no-stitch", action="store_true")
     stills = commands.add_parser("keyframes", help="upload local keyframes and make prompted ones (spends credits)")
     stills.add_argument("file")
@@ -642,6 +679,7 @@ def main(argv=None) -> int:
     stills.add_argument("--max-credits", required=True, type=_limit, help="refuse to submit more than this")
     stills.add_argument("--timeout", type=_limit, default=1800, help="seconds to wait per image")
     stills.add_argument("--retry-unknown", action="store_true", help="resubmit an image whose submission got no answer")
+    stills.add_argument("--adopt", metavar="ID", help="resume an unanswered image you found in your history")
     join = commands.add_parser("stitch", help="join already downloaded segments")
     join.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)
@@ -660,7 +698,8 @@ def main(argv=None) -> int:
                 if not key:
                     raise RenderError("set IMAGINE_API_KEY (see .env.example)")
                 ready = make_keyframes(spec, catalog, args.out, key, args.max_credits, args.timeout,
-                                       retry_unknown=args.retry_unknown, folder=Path(args.file).parent)
+                                       retry_unknown=args.retry_unknown, folder=Path(args.file).parent,
+                                       adopt_id=args.adopt)
                 print(f"look at the images in {args.out}, then: python tools/sequence.py render {ready} "
                       f"--out {args.out} --max-credits N")
                 return 0
@@ -693,7 +732,7 @@ def main(argv=None) -> int:
             if not key:
                 raise RenderError("set IMAGINE_API_KEY (see .env.example)")
             clips = render(bodies, catalog, args.out, key, args.max_credits, args.timeout,
-                           retry_unknown=args.retry_unknown)
+                           retry_unknown=args.retry_unknown, adopt_id=args.adopt)
             if args.no_stitch:
                 return 0
         stitch(clips, args.out / "sequence.mp4")

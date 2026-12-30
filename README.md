@@ -229,7 +229,7 @@ A sequence file lists `keyframes` (each a public image URL, `{"file": "photo.jpg
 - Add `--resolution 480P` to `plan` or `render` for a draft at under half the 720p price. A draft is a separate generation, so the final will not match it frame for frame.
 - Every segment is validated and priced with live data before the first one is submitted, and nothing above `--max-credits` is sent.
 - `out/story/state.json` records each submission. Running the command again resumes, and editing one segment regenerates only that segment.
-- If a submission gets no answer, the job may exist and be billed. The next run looks for it in your generation history and resumes it when exactly one job matches. Otherwise it asks you to check before using `--retry-unknown`.
+- If a submission gets no answer, the job may exist and be billed. The next run reads your generation history and lists the jobs that could be it. Run again with `--adopt ID` to resume one of them, or with `--retry-unknown` if none is yours. It resumes by itself only when the history shows inputs matching exactly one job, which the documented list does not.
 - Clips are downloaded as they finish. `python tools/sequence.py stitch --out out/story` joins them again, offline.
 
 ### Keeping this page accurate
