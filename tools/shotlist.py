@@ -19,7 +19,7 @@ _SHOT = {"seconds", "framing", "action"}
 
 def read_json(path: str) -> dict:
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open(path, encoding="utf-8-sig") as handle:
             data = json.load(handle)
     except (OSError, ValueError) as error:
         raise api.SpecError(f"cannot read {path}: {error}") from error
@@ -108,7 +108,8 @@ def main(argv=None) -> int:
         f"{len(values['prompt'])} characters · {cost} credits ({api.usd(cost)})",
         file=sys.stderr,
     )
-    print(json.dumps(body, indent=2, ensure_ascii=False))
+    # ASCII escapes, so a redirected body.json is valid JSON whatever the console's code page.
+    print(json.dumps(body, indent=2))
     return 0
 
 
