@@ -42,6 +42,7 @@ import shotlist
 _TOP = {"keyframes", "segments", "resolution", "rule", "sound", "aspect_ratio"}
 _PLACEHOLDER = "https://example.com/keyframe.png"
 _REFRESH_AFTER = 160 * 3600  # Signed output links last 166 hours.
+_REFRESH_SIGNED_AFTER = 50 * 60  # From a private bucket they last one hour.
 _ASSET_URL = "https://asset.imagine.art/processed/"  # Where the official SDK says uploads are served.
 _MAX_UPLOAD = 100 * 1024 * 1024
 _SEGMENT = {"shots", "rule", "sound"}
@@ -544,7 +545,9 @@ def make_keyframes(spec: dict, catalog: dict, out: Path, key: str, max_credits: 
         for number, (body, parent) in wanted.items():
             digest = digests[number]
             job = jobs.get(digest, {})
-            expired = time.time() - job.get("at", 0) > _REFRESH_AFTER
+            # A link with a query string is signed; renew it well before the shortest documented lifetime.
+            lasts = _REFRESH_SIGNED_AFTER if "?" in job.get("url", "") else _REFRESH_AFTER
+            expired = time.time() - job.get("at", 0) > lasts
             if job.get("status") != "completed" or expired:  # A status check is free and re-signs the link.
                 if job.get("status") == "completed":
                     print(f"keyframe {number}: link expired, fetching a new one", file=sys.stderr)
