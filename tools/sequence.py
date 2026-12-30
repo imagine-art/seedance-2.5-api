@@ -175,8 +175,14 @@ def load_state(out: Path) -> dict:
     if not path.exists():
         return {"jobs": {}, "order": []}
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        jobs, order = state["jobs"], state["order"]
+        if not (isinstance(jobs, dict) and isinstance(order, list)
+                and all(isinstance(job, dict) and "status" in job for job in jobs.values())
+                and all(job["status"] == "submitting" or "id" in job or "url" in job for job in jobs.values())):
+            raise ValueError("not the layout this tool writes")
+        return state
+    except (OSError, ValueError, KeyError, TypeError) as error:
         # Never start over silently: that would submit paid jobs a second time.
         raise RenderError(f"{path} is unreadable ({error}); fix or remove it by hand") from error
 

@@ -222,6 +222,15 @@ class Render(unittest.TestCase):
             self.render(max_credits=1)
         self.assertEqual(self.server.posts, [])
 
+    def test_damaged_state_is_reported_and_nothing_is_submitted(self):
+        self.out.mkdir(parents=True)
+        for text in ("[]", "{}", '{"jobs": [], "order": []}', '{"jobs": {"a": 1}, "order": []}',
+                     '{"jobs": {"a": {"status": "submitted"}}, "order": []}'):
+            (self.out / "state.json").write_text(text)
+            with self.subTest(text=text), self.assertRaisesRegex(sequence.RenderError, "unreadable"):
+                self.render()
+        self.assertEqual(self.server.posts, [])
+
     def test_limits_must_be_real_numbers(self):
         for bad in ("nan", "inf", "-1"):
             with self.subTest(bad=bad), self.assertRaises(SystemExit):
